@@ -119,7 +119,45 @@ async function CardDetail({ id, claimed }: { id: string; claimed: boolean }) {
         )}
       </Notice>
 
-      <Section title="展示设置">
+      {/* Quick jumps: the page is long on phones. */}
+      <nav aria-label="页面导航" className="-mt-3 flex gap-2 overflow-x-auto pb-1 text-sm">
+        {(
+          [
+            ["#write", "写卡 / 换码"],
+            ["#display", "展示设置"],
+            ["#more", "挂失 · 转让 · 删除"],
+          ] as const
+        ).map(([href, label]) => (
+          <a
+            key={href}
+            href={href}
+            className="shrink-0 rounded-full border border-line bg-paper-raised px-3.5 py-2 font-medium hover:border-accent hover:text-accent"
+          >
+            {label}
+          </a>
+        ))}
+      </nav>
+
+      <Section
+        id="write"
+        title="写卡 / 换码"
+        description="网站只保存链接的指纹，旧链接没法再显示。要写卡，就生成一条新链接。"
+      >
+        <p className="text-sm text-ink-soft">
+          什么时候用：第一次写卡、换了网址（域名）、忘了链接，或者怀疑链接被别人抄走。点下面的按钮会生成新链接并带你一步步写进卡里，
+          <strong className="text-ink">旧链接立即失效</strong>。
+        </p>
+        <ActionForm
+          action={rotateCard}
+          hidden={idField}
+          label="生成新链接并写卡"
+          variant="primary"
+          confirm="旧链接马上失效，卡片在重写之前碰了会打不开。确定继续？"
+          confirmLabel="确定，生成新链接"
+        />
+      </Section>
+
+      <Section id="display" title="展示设置">
         {bindable.length === 0 && (
           <p className="text-sm text-ink-soft">
             你还没有可以展示的旅行。{" "}
@@ -144,22 +182,13 @@ async function CardDetail({ id, claimed }: { id: string; claimed: boolean }) {
         />
       </Section>
 
-      <Section
-        title="卡片链接"
-        description="为了安全，网站只保存链接的指纹，无法再次显示原链接。"
-      >
-        <p className="text-sm text-ink-soft">
-          忘了链接、或怀疑链接被别人抄走（比如拍了卡片读数）时，就换码：生成新链接，旧链接立即失效，然后把新链接重新写进卡片。
-        </p>
-        <ActionForm
-          action={rotateCard}
-          hidden={idField}
-          label="换码"
-          confirm="旧链接马上失效，卡片在重写之前打不开。确定换码？"
-          confirmLabel="确认换码"
-        />
-      </Section>
-
+      <details id="more" className="group scroll-mt-32 border-t border-line pt-6">
+        <summary className="cursor-pointer list-none font-serif text-lg font-semibold select-none [&::-webkit-details-marker]:hidden">
+          更多操作：挂失 · 转让 · 删除
+          <span className="ml-2 text-sm text-ink-soft group-open:hidden">展开 ▸</span>
+          <span className="ml-2 hidden text-sm text-ink-soft group-open:inline">收起 ▾</span>
+        </summary>
+        <div className="mt-6 flex flex-col gap-8">
       <Section
         title="挂失"
         description={card.status === "active" ? "卡丢了？先挂失，别人碰卡只会看到“已挂失”。" : "找回卡片后可以恢复。"}
@@ -207,6 +236,8 @@ async function CardDetail({ id, claimed }: { id: string; claimed: boolean }) {
           confirmLabel="永久删除"
         />
       </Section>
+        </div>
+      </details>
     </div>
   );
 }

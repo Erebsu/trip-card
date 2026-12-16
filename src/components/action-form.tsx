@@ -49,7 +49,9 @@ export function ActionForm({
             className={`inline-block cursor-pointer list-none rounded-md px-4 py-2.5 text-sm font-semibold select-none [&::-webkit-details-marker]:hidden ${
               variant === "danger"
                 ? "border border-danger/50 text-danger hover:bg-danger/5"
-                : "border border-line bg-paper-raised hover:border-ink-soft"
+                : variant === "primary"
+                  ? "bg-accent text-accent-ink hover:opacity-90 group-open:bg-paper-raised group-open:text-ink group-open:ring-1 group-open:ring-line"
+                  : "border border-line bg-paper-raised hover:border-ink-soft"
             }`}
           >
             <span className="group-open:hidden">{label}</span>

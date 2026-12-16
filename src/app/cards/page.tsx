@@ -153,7 +153,7 @@ async function CardList({ released, deleted }: { released: boolean; deleted: boo
                       )}
                     </div>
                     <span className="font-mono text-[#e6b87d] transition group-hover:translate-x-0.5">
-                      管理 / 换码 →
+                      管理 / 写卡 →
                     </span>
                   </div>
                 </Link>
@@ -174,7 +174,7 @@ async function CardList({ released, deleted }: { released: boolean; deleted: boo
         <div className="flex flex-col gap-1">
           <h2 className="font-serif text-xl font-semibold">发行新卡片 / 写卡入口</h2>
           <p className="text-xs leading-relaxed text-ink-soft sm:text-sm">
-            创建后会立即弹出一次性写卡面板（含 <strong>Web NFC 贴卡一键写入</strong> 按钮与链接复制）；已有卡片点进去选择「换码」也能重新唤出写卡面板。
+            创建后会立即弹出一次性写卡面板（含 <strong>Web NFC 贴卡一键写入</strong> 按钮与链接复制）；已有卡片点进去，按「生成新链接并写卡」即可重新写卡。
           </p>
         </div>
 

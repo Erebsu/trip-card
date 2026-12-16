@@ -10,6 +10,7 @@ import {
   uploadTripPhoto,
 } from "@/app/trips/media-actions";
 import { FormMessage, SubmitButton, useEditFormAction } from "@/components/form";
+import { ImageFileInput } from "@/components/image-file-input";
 import { initialFormState } from "@/lib/form-state";
 import type { PlaceSummary, TripDaySummary } from "@/lib/maps/types";
 import type { JournalEntrySummary, PhotoSummary } from "@/lib/phase6";
@@ -97,10 +98,8 @@ export function TripMediaPanel({
             <input type="hidden" name="tripId" value={tripId} />
             <label className="flex flex-col gap-1 text-xs">
               <span className="font-medium text-ink">上传新照片</span>
-              <input
+              <ImageFileInput
                 name="photo"
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
                 required
                 className="rounded-xl border border-line bg-paper px-3 py-2 text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-accent/10 file:px-2.5 file:py-1 file:font-semibold file:text-accent"
               />

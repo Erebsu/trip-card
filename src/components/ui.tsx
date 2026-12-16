@@ -20,14 +20,16 @@ export function Section({
   description,
   children,
   tone,
+  id,
 }: {
   title: string;
   description?: ReactNode;
   children: ReactNode;
   tone?: "danger";
+  id?: string;
 }) {
   return (
-    <section className="grid gap-4 border-t border-line pt-6 sm:grid-cols-[12rem_1fr]">
+    <section id={id} className="grid scroll-mt-32 gap-4 border-t border-line pt-6 sm:grid-cols-[12rem_1fr]">
       <div className="flex flex-col gap-1">
         <h2 className={`font-serif text-lg font-semibold ${tone === "danger" ? "text-danger" : ""}`}>{title}</h2>
         {description && <p className="text-sm text-ink-soft">{description}</p>}

@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { Field, FormMessage, SubmitButton, useEditFormAction } from "@/components/form";
+import { ImageFileInput } from "@/components/image-file-input";
 import { initialFormState } from "@/lib/form-state";
 import { deleteAccount, updateProfile, uploadAvatar } from "./actions";
 
@@ -53,10 +54,9 @@ export function AvatarForm() {
   return (
     <form action={action} className="flex flex-col gap-3">
       <FormMessage state={state} />
-      <input
-        type="file"
+      <ImageFileInput
         name="avatar"
-        accept="image/jpeg,image/png,image/webp"
+        maxSide={512}
         required
         className="text-sm file:mr-3 file:rounded-md file:border file:border-line file:bg-paper-raised file:px-3 file:py-1.5"
       />

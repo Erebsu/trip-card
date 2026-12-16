@@ -1,6 +1,19 @@
 import type { NextConfig } from "next";
 
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/+$/, "");
+
 const nextConfig: NextConfig = {
+  // Serve public Storage objects from our own domain (/media/...) so phones in
+  // mainland China never have to reach *.supabase.co directly.
+  async rewrites() {
+    if (!supabaseUrl) return [];
+    return [
+      {
+        source: "/media/:bucket(avatars|trip-media)/:path*",
+        destination: `${supabaseUrl}/storage/v1/object/public/:bucket/:path*`,
+      },
+    ];
+  },
   cacheComponents: true,
   partialPrefetching: true,
   // Standalone output for the Docker image (phase 7).
@@ -19,6 +32,11 @@ const nextConfig: NextConfig = {
       { source: "/c/:token", headers: bearerHeaders },
       { source: "/s/:token", headers: bearerHeaders },
       { source: "/invite/:token", headers: bearerHeaders },
+      // Uploaded files get a fresh random name and are never overwritten.
+      {
+        source: "/media/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
     ];
   },
   experimental: {
