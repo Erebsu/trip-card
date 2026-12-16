@@ -1,0 +1,140 @@
+@import "tailwindcss";
+
+/* Paper-and-ink travel postcard palette. Accent red echoes the Trip Card 01 LED. */
+:root {
+  --paper: #f6f1e7;
+  --paper-raised: #fffdf9;
+  --ink: #1b2428;
+  --ink-soft: #596563;
+  --line: #e2d8c8;
+  --accent: #b83a2b;
+  --accent-ink: #ffffff;
+  --ok: #2c6e50;
+  --danger: #a8281c;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #13181a;
+    --paper-raised: #1b2225;
+    --ink: #eee8dc;
+    --ink-soft: #a4ada9;
+    --line: #303a3d;
+    --accent: #e06452;
+    --accent-ink: #13181a;
+    --ok: #78c59e;
+    --danger: #f08a7c;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-paper-raised: var(--paper-raised);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-ok: var(--ok);
+  --color-danger: var(--danger);
+  /* System fonts only: no external font download at build time. */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Noto Sans CJK SC", "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "STSong", Georgia,
+    "Times New Roman", serif;
+}
+
+body {
+  background-color: var(--paper);
+  background-image: radial-gradient(color-mix(in srgb, var(--ink) 5%, transparent) 0.75px, transparent 0.75px);
+  background-size: 22px 22px;
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+/* Postcard airmail top stripe */
+.tc-airmail-bar {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--accent) 0 10px,
+    transparent 10px 18px,
+    #2d5f7c 18px 28px,
+    transparent 28px 36px
+  );
+}
+
+/* Tactile postcard surface */
+.tc-card {
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent),
+    0 8px 24px -12px color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+/* Physical card LED gentle breathing indicator */
+@keyframes tc-led-breathe {
+  0%,
+  100% {
+    opacity: 0.9;
+    box-shadow: 0 0 8px var(--accent), 0 0 16px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  50% {
+    opacity: 1;
+    box-shadow: 0 0 12px var(--accent), 0 0 24px color-mix(in srgb, var(--accent) 70%, transparent);
+  }
+}
+
+.tc-led {
+  animation: tc-led-breathe 2.6s ease-in-out infinite;
+}
+
+/* Landmark pin light-up pulse on the map */
+@keyframes tc-pin-pulse {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.75;
+  }
+  70% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+
+.tc-pin-pulse {
+  animation: tc-pin-pulse 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* Soft postcard entrance */
+@keyframes tc-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.tc-rise {
+  animation: tc-rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tc-led,
+  .tc-pin-pulse,
+  .tc-rise {
+    animation: none;
+  }
+}
