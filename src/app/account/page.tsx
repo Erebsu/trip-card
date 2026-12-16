@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { publicStorageUrl } from "@/lib/storage";
+import { isPlaceholderEmail } from "@/lib/login-identity";
 import { AvatarForm, DeleteAccountForm, ProfileForm } from "./forms";
 
 export const metadata: Metadata = { title: "账号" };
@@ -40,7 +41,11 @@ async function AccountSections() {
   return (
     <>
       <Section title="个人资料">
-        <p className="mb-4 text-sm text-ink-soft">登录邮箱：{user.email}（不会公开显示）</p>
+        <p className="mb-4 text-sm text-ink-soft">
+          {isPlaceholderEmail(user.email)
+            ? "登录方式：用户名 + 密码（没有绑定邮箱，忘了密码无法自助找回）"
+            : `登录方式：用户名或邮箱 ${user.email}（邮箱不会公开显示）`}
+        </p>
         <ProfileForm
           displayName={profile?.display_name ?? ""}
           username={profile?.username ?? ""}

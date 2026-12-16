@@ -138,7 +138,7 @@ async function makeUser(label) {
 }
 async function login(p, u, next) {
   await p.goto(`${BASE}/login?next=${encodeURIComponent(next)}`);
-  await p.fill("email", u.email);
+  await p.fill("identifier", u.email);
   await p.fill("password", u.password);
   await p.click("登录");
   await p.waitFor(`location.pathname === ${JSON.stringify(next)}`, `redirect to ${next}`);
@@ -158,6 +158,39 @@ try {
   });
 
   await step("login through the form", () => login(a, A, "/trips"));
+
+  await step("sign up with username only, then log in with the username", async () => {
+    const username = `e2e_${randomBytes(4).toString("hex")}`;
+    const pw = randomBytes(12).toString("base64url");
+    const s = await newPage();
+    await s.goto(`${BASE}/signup`);
+    await s.fill("username", username);
+    await s.fill("password", pw);
+    await s.click("注册");
+    await s.waitFor(`location.pathname === "/dashboard"`, "dashboard after signup");
+    const { data: prof } = await admin.from("profiles").select("id").eq("username", username).single();
+    users.push(prof.id);
+    const { data: au } = await admin.auth.admin.getUserById(prof.id);
+    expect(au.user.email.endsWith("@users.tripcard.invalid"), "expected placeholder email");
+
+    // Same username again is refused with a clear message.
+    const s2 = await newPage();
+    await s2.goto(`${BASE}/signup`);
+    await s2.fill("username", username.toUpperCase());
+    await s2.fill("password", pw);
+    await s2.click("注册");
+    await s2.waitText("这个用户名已经有人用了");
+
+    // Fresh session: log in by username (any case), wrong password refused.
+    await s2.goto(`${BASE}/login?next=%2Fdashboard`);
+    await s2.fill("identifier", username.toUpperCase());
+    await s2.fill("password", "wrong-password-123");
+    await s2.click("登录");
+    await s2.waitText("用户名 / 邮箱或密码不正确");
+    await s2.fill("password", pw);
+    await s2.click("登录");
+    await s2.waitFor(`location.pathname === "/dashboard"`, "dashboard after username login");
+  });
 
   await step("create trip", async () => {
     await a.goto(`${BASE}/trips/new`);

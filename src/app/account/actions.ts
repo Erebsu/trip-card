@@ -7,6 +7,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { FormState } from "@/lib/form-state";
+import { isPlaceholderEmail } from "@/lib/login-identity";
 
 const AVATAR_TYPES: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -38,6 +39,9 @@ export async function updateProfile(_prev: FormState, formData: FormData): Promi
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return { message: "登录已过期，请重新登录。" };
+  if (!parsed.data.username && isPlaceholderEmail(auth.user.email)) {
+    return { fieldErrors: { username: ["你的账号用用户名登录，用户名不能清空"] } };
+  }
 
   // RLS restricts this to the caller's own row; the id filter is for clarity.
   const { error } = await supabase
