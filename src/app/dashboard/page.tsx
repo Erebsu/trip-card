@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { PageMotion } from "@/components/page-motion";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
@@ -9,7 +10,9 @@ export const metadata: Metadata = { title: "首页" };
 export default function DashboardPage() {
   return (
     <Suspense fallback={<p className="text-ink-soft">加载中…</p>}>
-      <Dashboard />
+      <PageMotion>
+        <Dashboard />
+      </PageMotion>
     </Suspense>
   );
 }
@@ -23,13 +26,6 @@ async function Dashboard() {
     supabase.from("cards").select("id", { count: "exact", head: true }),
     supabase.from("cards").select("id", { count: "exact", head: true }).not("active_trip_id", "is", null),
   ]);
-
-  const steps = [
-    { done: (tripCount ?? 0) > 0, text: "创建一段旅行，在地图上点亮标志性地标", href: "/trips/new" },
-    { done: (cardCount ?? 0) > 0, text: "创建一张 NFC 卡片，获取它的一次性专属链接", href: "/cards" },
-    { done: false, text: "网页一键写卡（Web NFC）或用 TagWriter 写入实体芯片", href: "/cards" },
-    { done: (boundCount ?? 0) > 0, text: "把旅行绑定到卡片，手机轻触即可展开明信片", href: "/cards" },
-  ];
 
   return (
     <div className="flex flex-col gap-8">
@@ -74,33 +70,6 @@ async function Dashboard() {
           <span className="mt-1 text-xs text-ink-soft">随时可切换展示旅行 →</span>
         </Link>
       </div>
-
-      <section className="tc-card flex flex-col gap-4 rounded-2xl p-6">
-        <h2 className="font-serif text-lg font-semibold">让实体卡片“一碰就开”</h2>
-        <ol className="flex flex-col gap-2">
-          {steps.map((s, i) => (
-            <li key={i}>
-              <Link
-                href={s.href}
-                className="flex items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 transition hover:border-line hover:bg-paper"
-              >
-                <span
-                  aria-hidden
-                  className={`grid size-6 shrink-0 place-items-center rounded-full border text-xs font-semibold ${
-                    s.done ? "border-ok bg-ok text-paper-raised" : "border-accent/40 bg-accent/8 text-accent"
-                  }`}
-                >
-                  {s.done ? "✓" : i + 1}
-                </span>
-                <span className={s.done ? "text-sm text-ink-soft line-through" : "text-sm font-medium"}>
-                  {s.text}
-                </span>
-                <span className="sr-only">{s.done ? "（已完成）" : ""}</span>
-              </Link>
-            </li>
-          ))}
-        </ol>
-      </section>
     </div>
   );
 }

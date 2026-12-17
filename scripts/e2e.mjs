@@ -207,7 +207,15 @@ try {
     await a.waitText("2027年3月28日 – 4月3日");
   });
 
+  // The trip edit form lives in the workbench's "分享设置" tab.
+  const openTripSettings = async (p) => {
+    await p.waitFor(`[...document.querySelectorAll('[role=tab]')].some(e => e.innerText.startsWith("分享设置"))`, "settings tab");
+    await p.eval(`[...document.querySelectorAll('[role=tab]')].find(e => e.innerText.startsWith("分享设置")).click()`);
+    await p.waitFor(`!!document.querySelector('[name=summary]')`, "trip edit form");
+  };
+
   await step("validation: end before start is rejected", async () => {
+    await openTripSettings(a);
     await a.fill("startDate", "2027-04-05");
     await a.click("保存修改");
     await a.waitText("结束日期不能早于开始日期");
@@ -217,6 +225,8 @@ try {
 
   await step("edit trip", async () => {
     await a.goto(`${BASE}/trips/${tripId}`);
+    await openTripSettings(a);
+    await a.fill("startDate", "2027-03-28");
     await a.fill("summary", "哲学之道、鸭川、岚山。\n第二行。\n编辑过。");
     await a.click("保存修改");
     await a.waitText("已保存。");
@@ -364,8 +374,8 @@ try {
 
   await step("rotate: new URL works, old URL is dead", async () => {
     await a.goto(`${BASE}/cards/${cardId}`);
-    await a.click("换码");
-    await a.click("确认换码");
+    await a.click("生成新链接并写卡");
+    await a.click("确定，生成新链接");
     await a.waitText("已换码，旧链接立即失效");
     cardUrl2 = await a.eval(`document.querySelector('input[aria-label="卡片链接"]').value`);
     expect(cardUrl2 !== cardUrl1 && /\/c\/[A-Za-z0-9_-]{43}$/.test(cardUrl2), cardUrl2);

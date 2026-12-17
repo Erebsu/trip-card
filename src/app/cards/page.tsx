@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Notice } from "@/components/ui";
+import { PageMotion } from "@/components/page-motion";
 import { requireUser } from "@/lib/auth";
 import { cardStatusLabel, visitorView, type CardStatus, type CardVisibility } from "@/lib/cards";
 import { createClient } from "@/lib/supabase/server";
@@ -11,7 +12,7 @@ export const metadata: Metadata = { title: "我的卡片" };
 
 export default function CardsPage({ searchParams }: PageProps<"/cards">) {
   return (
-    <div className="flex flex-col gap-7">
+    <PageMotion className="flex flex-col gap-7">
       <div className="flex flex-col gap-1.5">
         <p className="font-mono text-xs tracking-[0.2em] text-ink-soft">PHYSICAL NFC CARDS</p>
         <h1 className="font-serif text-3xl font-semibold">我的实体旅行卡</h1>
@@ -24,7 +25,7 @@ export default function CardsPage({ searchParams }: PageProps<"/cards">) {
           <CardList released={sp.released === "1"} deleted={sp.deleted === "1"} />
         ))}
       </Suspense>
-    </div>
+    </PageMotion>
   );
 }
 
@@ -170,36 +171,38 @@ async function CardList({ released, deleted }: { released: boolean; deleted: boo
       )}
 
       {/* Issue new card + Web NFC & TagWriter clear overview */}
-      <section className="tc-card flex flex-col gap-5 rounded-3xl p-6">
+      <section className="tc-card flex flex-col gap-4 rounded-3xl p-5 sm:p-6">
         <div className="flex flex-col gap-1">
-          <h2 className="font-serif text-xl font-semibold">发行新卡片 / 写卡入口</h2>
+          <h2 className="font-serif text-xl font-semibold">发行新卡片</h2>
           <p className="text-xs leading-relaxed text-ink-soft sm:text-sm">
-            创建后会立即弹出一次性写卡面板（含 <strong>Web NFC 贴卡一键写入</strong> 按钮与链接复制）；已有卡片点进去，按「生成新链接并写卡」即可重新写卡。
+            创建后会带你一步步把链接写进卡里。已有的卡要重写，点进卡片按“生成新链接并写卡”。
           </p>
         </div>
 
         <CreateCardForm />
 
-        <div className="grid gap-3 border-t border-dashed border-line pt-4 text-xs sm:grid-cols-3">
-          <div className="rounded-2xl border border-line bg-paper p-3.5">
-            <p className="font-semibold text-ink">1. 网页一键直写（免装 App）</p>
-            <p className="mt-1 leading-relaxed text-ink-soft">
-              部署 <strong>HTTPS 正式域名</strong> 后，用 Android Chrome 打开本页创建或换码，直接点“贴卡一键写入”。
-            </p>
-          </div>
-          <div className="rounded-2xl border border-line bg-paper p-3.5">
-            <p className="font-semibold text-ink">2. 局域网 / iPhone / 裸片写卡</p>
-            <p className="mt-1 leading-relaxed text-ink-soft">
-              局域网 HTTP 测试或首次格式化裸片（如 NT3H2211），用 <strong>NXP TagWriter</strong> 格式化（填 872）并写入链接。
-            </p>
-          </div>
-          <div className="rounded-2xl border border-line bg-paper p-3.5">
-            <p className="font-semibold text-ink">3. 对外发卡：预制待认领</p>
-            <p className="mt-1 leading-relaxed text-ink-soft">
-              提前把卡写好并设为“转让/待认领”，收卡人<strong>零写卡操作</strong>，手机轻触卡片登录后即可认领。
-            </p>
-          </div>
-        </div>
+        <details className="group rounded-2xl border border-dashed border-line px-4 py-3 text-xs text-ink-soft">
+          <summary className="cursor-pointer list-none font-semibold text-ink select-none [&::-webkit-details-marker]:hidden">
+            写卡帮助
+            <span className="ml-1 font-normal text-ink-soft group-open:hidden">▸</span>
+            <span className="ml-1 hidden font-normal text-ink-soft group-open:inline">▾</span>
+          </summary>
+          <ul className="mt-2.5 flex list-disc flex-col gap-1.5 pl-4 leading-relaxed">
+            <li>
+              <strong className="text-ink">安卓 + Google Chrome</strong>：写卡向导里直接点按钮，贴卡就写好了。
+            </li>
+            <li>
+              <strong className="text-ink">iPhone、Via、系统浏览器</strong>：复制链接，用 NXP TagWriter（或 NFC Tools）写入。
+            </li>
+            <li>
+              <strong className="text-ink">全新焊接的芯片</strong>报“编码错误 / 存储失败”：先在 TagWriter 里“清除标签 → 擦写并格式化为NDEF”，大小填 872。
+            </li>
+            <li>
+              <strong className="text-ink">送给别人</strong>：先写好卡，再在卡片页“更多操作 → 转让”。对方碰一下、登录后就能认领，不用自己写卡。
+            </li>
+            <li>永远不要锁定卡片，锁定不可逆。</li>
+          </ul>
+        </details>
       </section>
     </div>
   );

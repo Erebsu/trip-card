@@ -1,4 +1,5 @@
 import { toCoordSystem, type LngLat } from "./coords";
+import { cityFromDistrict } from "./destination";
 import type {
   GeocodeResult,
   GeocodingProvider,
@@ -143,6 +144,46 @@ export class AmapGeocodingProvider implements GeocodingProvider {
   readonly region = "cn" as const;
 
   constructor(private readonly apiKey: string) {}
+
+  /**
+   * City / district names for a partly typed destination ("杭", "大理").
+   * Merges AMap's administrative-district lookup with the cities behind
+   * input tips (so scenic spots like "九寨沟" still suggest their area).
+   */
+  async suggestDestinations(query: string, limit = 6): Promise<string[]> {
+    const q = query.trim();
+    if (!q) return [];
+    const out: string[] = [];
+    const push = (name: string | null) => {
+      if (name && !out.includes(name) && out.length < limit) out.push(name);
+    };
+
+    const district = new URL("/v3/config/district", AMAP_REST_BASE);
+    district.searchParams.set("key", this.apiKey);
+    district.searchParams.set("keywords", q);
+    district.searchParams.set("subdistrict", "0");
+    const tips = new URL("/v3/assistant/inputtips", AMAP_REST_BASE);
+    tips.searchParams.set("key", this.apiKey);
+    tips.searchParams.set("keywords", q);
+    tips.searchParams.set("datatype", "all");
+
+    const [d, t] = await Promise.allSettled([
+      fetch(district, { cache: "no-store", signal: AbortSignal.timeout(6000) }).then((r) => r.json()),
+      fetch(tips, { cache: "no-store", signal: AbortSignal.timeout(6000) }).then((r) => r.json()),
+    ]);
+
+    if (d.status === "fulfilled" && d.value?.status === "1" && Array.isArray(d.value.districts)) {
+      for (const row of d.value.districts as Array<{ name?: unknown; level?: unknown }>) {
+        if (["province", "city", "district"].includes(String(row.level))) push(asText(row.name));
+      }
+    }
+    if (t.status === "fulfilled" && t.value?.status === "1" && Array.isArray(t.value.tips)) {
+      for (const tip of t.value.tips as Array<{ district?: unknown }>) {
+        push(cityFromDistrict(asText(tip.district)));
+      }
+    }
+    return out;
+  }
 
   async geocode(address: string, city?: string): Promise<GeocodeResult | null> {
     const addr = address.trim();

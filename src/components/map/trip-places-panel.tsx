@@ -1,10 +1,11 @@
 "use client";
 
-import { useActionState, useState, type FormEvent } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { addPlace, deletePlace, movePlace, updatePlace } from "@/app/trips/place-actions";
 import { FormMessage, SubmitButton, useEditFormAction } from "@/components/form";
 import { initialFormState } from "@/lib/form-state";
 import { toCoordSystem } from "@/lib/maps/coords";
+import { searchCityFromDestination } from "@/lib/maps/destination";
 import { inferLandmarkKind, LANDMARK_KINDS, LANDMARK_META, type LandmarkKind } from "@/lib/maps/landmarks";
 import { coordSystemLabel, regionLabel } from "@/lib/maps/places";
 import {
@@ -56,7 +57,6 @@ export function TripPlacesPanel({
   onResolveCoordinate?: (lng: number, lat: number, coordSystem: "wgs84" | "gcj02") => Promise<void>;
 }) {
   const [localSelectedId, setLocalSelectedId] = useState<string | null>(places[0]?.id ?? null);
-  const [addMode, setAddMode] = useState<"search" | "locate" | "manual">("search");
   const [localPickOnMap, setLocalPickOnMap] = useState(false);
   const [localPickedPlace, setLocalPickedPlace] = useState<PlaceSearchResult | null>(null);
   const [localPickLoading, setLocalPickLoading] = useState(false);
@@ -84,7 +84,6 @@ export function TripPlacesPanel({
         return;
       }
       setLocalPickedPlace(data.place);
-      setAddMode("locate");
     } catch {
       setLocalPickError("网络错误，暂时无法识别位置。");
     } finally {
@@ -113,71 +112,36 @@ export function TripPlacesPanel({
       )}
 
       {canEdit && (
-        <div className="tc-card flex flex-col gap-4 rounded-2xl p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-serif text-base font-semibold">添加新地标</h3>
-            <div className="inline-flex rounded-full border border-line bg-paper p-0.5 text-xs">
-              <button
-                type="button"
-                onClick={() => {
-                  setAddMode("search");
-                  if (pickOnMap) togglePickOnMap();
-                }}
-                className={`rounded-full px-3 py-1 transition ${
-                  addMode === "search" ? "bg-accent text-accent-ink font-semibold" : "text-ink-soft hover:text-ink"
-                }`}
-              >
-                搜索地点
-              </button>
-              <button
-                type="button"
-                onClick={() => setAddMode("locate")}
-                className={`rounded-full px-3 py-1 transition ${
-                  addMode === "locate" ? "bg-accent text-accent-ink font-semibold" : "text-ink-soft hover:text-ink"
-                }`}
-              >
-                定位 / 点图
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setAddMode("manual");
-                  if (pickOnMap) togglePickOnMap();
-                }}
-                className={`rounded-full px-3 py-1 transition ${
-                  addMode === "manual" ? "bg-accent text-accent-ink font-semibold" : "text-ink-soft hover:text-ink"
-                }`}
-              >
-                手动坐标
-              </button>
-            </div>
-          </div>
+        <div className="tc-card flex flex-col gap-3.5 rounded-2xl p-4">
+          <h3 className="font-serif text-base font-semibold">添加地点</h3>
 
-          {addMode === "search" && <PlaceSearchBox tripId={tripId} defaultCity={defaultCity} />}
-          {addMode === "locate" && (
-            <AutoLocateBox
-              tripId={tripId}
-              pickOnMap={pickOnMap}
-              onTogglePickOnMap={togglePickOnMap}
-              pickedPlace={pickedPlace}
-              loading={pickLoading}
-              error={pickError}
-              onError={setPickError}
-              onClearPicked={clearPicked}
-              onResolve={resolveCoordinate}
-            />
+          <PlaceSearchBox tripId={tripId} defaultCity={defaultCity} />
+
+          <LocateButtons
+            pickOnMap={pickOnMap}
+            onTogglePickOnMap={togglePickOnMap}
+            loading={pickLoading}
+            onError={setPickError}
+            onResolve={resolveCoordinate}
+          />
+
+          {pickError && (
+            <p className="rounded-xl border border-danger/40 bg-danger/5 px-3 py-2 text-xs text-danger">{pickError}</p>
           )}
-          {addMode === "manual" && <ManualPlaceForm tripId={tripId} />}
-        </div>
-      )}
 
-      {/* Picked location quick-add banner even when user is on Search tab */}
-      {canEdit && addMode !== "locate" && pickedPlace && (
-        <PickedPlaceCard
-          tripId={tripId}
-          pickedPlace={pickedPlace}
-          onClear={clearPicked}
-        />
+          {pickedPlace && <PickedPlaceCard tripId={tripId} pickedPlace={pickedPlace} onClear={clearPicked} />}
+
+          <details className="group text-sm">
+            <summary className="cursor-pointer list-none text-xs text-ink-soft select-none hover:text-ink [&::-webkit-details-marker]:hidden">
+              搜不到？手动填写名称和坐标
+              <span className="ml-1 group-open:hidden">▸</span>
+              <span className="ml-1 hidden group-open:inline">▾</span>
+            </summary>
+            <div className="mt-3">
+              <ManualPlaceForm tripId={tripId} />
+            </div>
+          </details>
+        </div>
       )}
 
       {places.length > 0 ? (
@@ -197,7 +161,7 @@ export function TripPlacesPanel({
         </ol>
       ) : (
         <div className="rounded-2xl border border-dashed border-line bg-paper-raised/60 px-5 py-8 text-center text-sm text-ink-soft">
-          还没有点亮任何地标。{canEdit && "在上方搜索、自动定位或点击左侧地图即可添加。"}
+          还没有添加地点。{canEdit && "在上方输入名称搜索，或者用“我的位置”“在地图上点选”。"}
         </div>
       )}
     </div>
@@ -300,7 +264,7 @@ function PlaceListItem({
                   type="submit"
                   disabled={index === 0}
                   aria-label="上移"
-                  className="rounded-lg border border-line px-1.5 py-0.5 text-xs text-ink-soft hover:border-ink-soft disabled:opacity-30"
+                  className="flex size-9 items-center justify-center rounded-lg border border-line text-sm text-ink-soft hover:border-ink-soft disabled:opacity-30"
                 >
                   ↑
                 </button>
@@ -313,7 +277,7 @@ function PlaceListItem({
                   type="submit"
                   disabled={index === total - 1}
                   aria-label="下移"
-                  className="rounded-lg border border-line px-1.5 py-0.5 text-xs text-ink-soft hover:border-ink-soft disabled:opacity-30"
+                  className="flex size-9 items-center justify-center rounded-lg border border-line text-sm text-ink-soft hover:border-ink-soft disabled:opacity-30"
                 >
                   ↓
                 </button>
@@ -357,8 +321,8 @@ function PlaceListItem({
         {canEdit && (
           <div className="pl-12">
             <details className="text-xs">
-              <summary className="cursor-pointer text-ink-soft select-none hover:text-ink">
-                切换地标图标 / 编辑备注 / 移除
+              <summary className="inline-flex cursor-pointer list-none items-center rounded-lg border border-line px-3 py-1.5 text-ink-soft select-none hover:border-ink-soft hover:text-ink [&::-webkit-details-marker]:hidden">
+                编辑 / 换图标 / 删除
               </summary>
               <div className="mt-2.5 flex flex-col gap-3 rounded-xl border border-line bg-paper p-3">
                 <FormMessage state={editState} />
@@ -407,116 +371,171 @@ function PlaceListItem({
 }
 
 function PlaceSearchBox({ tripId, defaultCity }: { tripId: string; defaultCity?: string | null }) {
+  const tripCity = searchCityFromDestination(defaultCity);
   const [query, setQuery] = useState("");
-  const [city, setCity] = useState("");
+  const [useCity, setUseCity] = useState(Boolean(tripCity));
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [searchInfo, setSearchInfo] = useState<string | null>(null);
   const [results, setResults] = useState<PlaceSearchResult[]>([]);
-  const [addState, addAction] = useActionState(addPlace, initialFormState);
+  const [searchedFor, setSearchedFor] = useState("");
+  const city = useCity && tripCity ? tripCity : "";
 
-  async function onSearch(e: FormEvent) {
-    e.preventDefault();
+  // Search as you type (debounced); stale requests are cancelled.
+  useEffect(() => {
     const q = query.trim();
-    if (!q) return;
-
-    setSearching(true);
-    setSearchError(null);
-    setSearchInfo(null);
-
-    try {
-      const params = new URLSearchParams({ q, region: "cn" });
-      if (city.trim()) params.set("city", city.trim());
-      const res = await fetch(`/api/maps/search?${params.toString()}`, { cache: "no-store" });
-      const data = (await res.json()) as {
-        error?: string;
-        message?: string;
-        configured?: boolean;
-        results?: PlaceSearchResult[];
-      };
-      if (!res.ok) {
-        setSearchError(data.error ?? "搜索失败，请稍后再试。");
-        setResults([]);
-        return;
+    if (q.length < 1) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setSearching(true);
+      setSearchError(null);
+      setSearchInfo(null);
+      try {
+        const params = new URLSearchParams({ q, region: "cn" });
+        if (city) params.set("city", city);
+        const res = await fetch(`/api/maps/search?${params.toString()}`, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        const data = (await res.json()) as {
+          error?: string;
+          message?: string;
+          configured?: boolean;
+          results?: PlaceSearchResult[];
+        };
+        if (!res.ok) {
+          setSearchError(data.error ?? "搜索失败，请稍后再试。");
+          setResults([]);
+          return;
+        }
+        if (data.message) setSearchInfo(data.message);
+        const list = data.results ?? [];
+        setResults(list);
+        setSearchedFor(q);
+        if (data.configured && list.length === 0) {
+          setSearchInfo(city ? `在${city}没找到，试试点“全国”或换个关键词。` : "没找到，换个关键词试试。");
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setSearchError("网络错误，暂时无法搜索。");
+          setResults([]);
+        }
+      } finally {
+        if (!controller.signal.aborted) setSearching(false);
       }
-      if (data.message) setSearchInfo(data.message);
-      const list = data.results ?? [];
-      setResults(list);
-      if (data.configured && list.length === 0) {
-        setSearchInfo("没有找到相关地点，试试换个关键词或填上城市名。");
-      }
-    } catch {
-      setSearchError("网络错误，暂时无法搜索。");
-      setResults([]);
-    } finally {
-      setSearching(false);
-    }
-  }
+    }, 450);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query, city]);
+
+  const showResults = query.trim().length > 0;
 
   return (
-    <div className="flex flex-col gap-3">
-      <FormMessage state={addState} />
-      <form onSubmit={onSearch} className="flex flex-col gap-2 sm:flex-row">
+    <div className="flex flex-col gap-2.5">
+      <div className="flex items-center gap-2 rounded-xl border border-line bg-paper px-3 focus-within:border-accent">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden className="shrink-0 text-ink-soft">
+          <circle cx="11" cy="11" r="6.5" />
+          <path d="m16 16 4 4" />
+        </svg>
         <input
           type="search"
+          enterKeyHint="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="搜索景点、餐厅、地标…（高德）"
+          placeholder="景点、餐厅、酒店…边输入边搜索"
           maxLength={80}
-          className="min-w-0 flex-1 rounded-xl border border-line bg-paper px-3 py-2 text-sm outline-none focus:border-accent"
+          className="min-w-0 flex-1 bg-transparent py-2.5 text-base outline-none"
         />
-        <input
-          type="text"
-          value={city}
-          onChange={(e) => setCity(e.target.value)}
-          placeholder={defaultCity ? `城市（如 ${defaultCity.slice(0, 10)}）` : "城市（可选）"}
-          maxLength={40}
-          className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm outline-none focus:border-accent sm:w-32"
-        />
-        <button
-          type="submit"
-          disabled={searching || !query.trim()}
-          className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-accent-ink transition hover:opacity-90 disabled:opacity-50"
+        {searching && query.trim() && <span className="shrink-0 text-xs text-ink-soft">搜索中…</span>}
+      </div>
+
+      {tripCity && (
+        <div className="flex items-center gap-1.5 text-xs">
+          <span className="text-ink-soft">搜索范围：</span>
+          {(
+            [
+              [true, tripCity],
+              [false, "全国"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => setUseCity(value)}
+              className={`rounded-full border px-2.5 py-1 transition ${
+                useCity === value ? "border-accent bg-accent/10 font-semibold text-accent" : "border-line text-ink-soft hover:text-ink"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {showResults && searchError && <p className="text-sm text-danger">{searchError}</p>}
+      {showResults && searchInfo && <p className="text-sm text-ink-soft">{searchInfo}</p>}
+
+      {showResults && results.length > 0 && (
+        <ul
+          className={`flex flex-col divide-y divide-line rounded-xl border border-line bg-paper transition-opacity ${
+            searching || searchedFor !== query.trim() ? "opacity-60" : ""
+          }`}
         >
-          {searching ? "搜索中…" : "搜索"}
-        </button>
-      </form>
-
-      {searchError && <p className="text-sm text-danger">{searchError}</p>}
-      {searchInfo && <p className="text-sm text-ink-soft">{searchInfo}</p>}
-
-      {results.length > 0 && (
-        <ul className="flex flex-col divide-y divide-line rounded-xl border border-line bg-paper">
           {results.map((r, i) => (
-            <li key={r.providerPlaceId ?? `${r.name}-${i}`} className="flex items-center justify-between gap-3 px-3 py-2.5">
-              <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                <PlaceLandmarkBadge name={r.name} category={r.category} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{r.name}</p>
-                  <p className="truncate text-xs text-ink-soft">
-                    {[r.address, r.category].filter(Boolean).join(" · ") || `${r.lng.toFixed(5)}, ${r.lat.toFixed(5)}`}
-                  </p>
-                </div>
-              </div>
-              <form action={addAction} className="shrink-0">
-                <input type="hidden" name="tripId" value={tripId} />
-                <input type="hidden" name="name" value={r.name} />
-                <input type="hidden" name="address" value={r.address ?? ""} />
-                <input type="hidden" name="lng" value={String(r.lng)} />
-                <input type="hidden" name="lat" value={String(r.lat)} />
-                <input type="hidden" name="coordSystem" value={r.coordSystem} />
-                <input type="hidden" name="region" value={r.region} />
-                <input type="hidden" name="provider" value={r.provider} />
-                <input type="hidden" name="providerPlaceId" value={r.providerPlaceId ?? ""} />
-                <input type="hidden" name="category" value={r.category ?? ""} />
-                <input type="hidden" name="note" value="" />
-                <SubmitButton variant="quiet">点亮</SubmitButton>
-              </form>
-            </li>
+            <SearchResultRow key={r.providerPlaceId ?? `${r.name}-${i}`} tripId={tripId} result={r} />
           ))}
         </ul>
       )}
     </div>
+  );
+}
+
+/** One search hit with a one-tap add; stays in the list as "已添加" afterwards. */
+function SearchResultRow({ tripId, result: r }: { tripId: string; result: PlaceSearchResult }) {
+  const [state, action, pending] = useActionState(addPlace, initialFormState);
+  const added = Boolean(state.ok);
+
+  return (
+    <li className="flex items-center justify-between gap-3 px-3 py-2.5">
+      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+        <PlaceLandmarkBadge name={r.name} category={r.category} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium">{r.name}</p>
+          <p className="truncate text-xs text-ink-soft">
+            {[r.address, r.category?.split(";")[0]].filter(Boolean).join(" · ") ||
+              `${r.lng.toFixed(5)}, ${r.lat.toFixed(5)}`}
+          </p>
+          {state.message && !state.ok && <p className="text-xs text-danger">{state.message}</p>}
+        </div>
+      </div>
+      <form action={action} className="shrink-0">
+        <input type="hidden" name="tripId" value={tripId} />
+        <input type="hidden" name="name" value={r.name} />
+        <input type="hidden" name="address" value={r.address ?? ""} />
+        <input type="hidden" name="lng" value={String(r.lng)} />
+        <input type="hidden" name="lat" value={String(r.lat)} />
+        <input type="hidden" name="coordSystem" value={r.coordSystem} />
+        <input type="hidden" name="region" value={r.region} />
+        <input type="hidden" name="provider" value={r.provider} />
+        <input type="hidden" name="providerPlaceId" value={r.providerPlaceId ?? ""} />
+        <input type="hidden" name="category" value={r.category ?? ""} />
+        <input type="hidden" name="note" value="" />
+        <button
+          type="submit"
+          disabled={pending || added}
+          aria-label={added ? `已添加 ${r.name}` : `添加 ${r.name}`}
+          className={`flex h-9 min-w-9 items-center justify-center rounded-full px-3 text-sm font-semibold transition ${
+            added
+              ? "bg-ok/12 text-ok"
+              : "bg-accent text-accent-ink hover:opacity-90 disabled:opacity-60"
+          }`}
+        >
+          {added ? "已添加 ✓" : pending ? "…" : "＋"}
+        </button>
+      </form>
+    </li>
   );
 }
 
@@ -591,25 +610,17 @@ function PickedPlaceCard({
   );
 }
 
-function AutoLocateBox({
-  tripId,
+function LocateButtons({
   pickOnMap,
   onTogglePickOnMap,
-  pickedPlace,
   loading,
-  error,
   onError,
-  onClearPicked,
   onResolve,
 }: {
-  tripId: string;
   pickOnMap: boolean;
   onTogglePickOnMap: () => void;
-  pickedPlace: PlaceSearchResult | null;
   loading: boolean;
-  error: string | null;
   onError: (msg: string | null) => void;
-  onClearPicked: () => void;
   onResolve: (lng: number, lat: number, coordSystem: "wgs84" | "gcj02") => Promise<void>;
 }) {
   const [locating, setLocating] = useState(false);
@@ -617,11 +628,11 @@ function AutoLocateBox({
   function handleGpsLocate() {
     onError(null);
     if (typeof window === "undefined" || !("geolocation" in navigator)) {
-      onError("当前浏览器不支持定位，请使用“点击地图选点”或搜索地点。");
+      onError("当前浏览器不支持定位，请改用“在地图上点选”或搜索。");
       return;
     }
     if (!window.isSecureContext) {
-      onError("浏览器限制：非 HTTPS 局域网地址无法调用 GPS 定位（本机 localhost 或正式上线 HTTPS 后可用）。现在可以直接点右侧“点击地图选点”。");
+      onError("当前不是 HTTPS 地址，浏览器不允许定位。请改用“在地图上点选”。");
       return;
     }
     setLocating(true);
@@ -633,49 +644,50 @@ function AutoLocateBox({
       (err) => {
         setLocating(false);
         if (err.code === err.PERMISSION_DENIED) {
-          onError("你拒绝了位置权限，请在浏览器地址栏允许定位，或改用“点击地图选点”。");
+          onError("没有拿到位置权限。请在浏览器设置里允许本站使用位置信息，或改用“在地图上点选”。");
         } else if (err.code === err.TIMEOUT) {
-          onError("获取定位超时，请重试或改用“点击地图选点”。");
+          onError("定位超时，请重试或改用“在地图上点选”。");
         } else {
-          onError("暂时无法获取当前位置，请改用“点击地图选点”。");
+          onError("暂时无法获取当前位置，请改用“在地图上点选”。");
         }
       },
       { enableHighAccuracy: true, timeout: 10_000, maximumAge: 30_000 },
     );
   }
 
+  const btn =
+    "flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-sm font-medium transition disabled:opacity-50";
+
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={handleGpsLocate}
-          disabled={locating || loading}
-          className="rounded-xl bg-accent px-3.5 py-2 text-sm font-semibold text-accent-ink transition hover:opacity-90 disabled:opacity-50"
-        >
-          {locating ? "正在定位…" : loading ? "正在识别地名…" : "获取当前定位"}
-        </button>
-        <button
-          type="button"
-          onClick={onTogglePickOnMap}
-          className={`rounded-xl border px-3.5 py-2 text-sm font-semibold transition ${
-            pickOnMap
-              ? "border-ok bg-ok/10 text-ok"
-              : "border-line bg-paper text-ink hover:border-ink-soft"
-          }`}
-        >
-          {pickOnMap ? "正在地图点选（点击关闭）" : "点击地图选点"}
-        </button>
-      </div>
-      <p className="text-xs text-ink-soft">
-        自动将 GPS 坐标转换并识别周边地标；局域网 HTTP 环境下可直接开启“点击地图选点”，在地图上点击任意建筑落点。
-      </p>
-
-      {error && <p className="rounded-xl border border-danger/40 bg-danger/5 px-3 py-2 text-xs text-danger">{error}</p>}
-
-      {pickedPlace && (
-        <PickedPlaceCard tripId={tripId} pickedPlace={pickedPlace} onClear={onClearPicked} />
-      )}
+    <div className="flex gap-2">
+      <button
+        type="button"
+        onClick={handleGpsLocate}
+        disabled={locating || loading}
+        className={`${btn} border-line bg-paper hover:border-accent hover:text-accent`}
+      >
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+          <circle cx="12" cy="12" r="3.5" />
+          <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+        </svg>
+        {locating ? "定位中…" : loading ? "识别中…" : "我的位置"}
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          onTogglePickOnMap();
+          if (!pickOnMap) window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+        className={`${btn} ${
+          pickOnMap ? "border-ok bg-ok/10 text-ok" : "border-line bg-paper hover:border-accent hover:text-accent"
+        }`}
+      >
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+          <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z" />
+          <circle cx="12" cy="10" r="2.3" />
+        </svg>
+        {pickOnMap ? "点选中（再点退出）" : "在地图上点选"}
+      </button>
     </div>
   );
 }

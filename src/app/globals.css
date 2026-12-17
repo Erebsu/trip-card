@@ -138,3 +138,54 @@ body {
     animation: none;
   }
 }
+
+/* ---------------------------------------------------------------------------
+ * Page transitions (React <ViewTransition>, see components/page-motion.tsx).
+ * Only the page content moves; the header and bottom tab bar stay put.
+ * ------------------------------------------------------------------------- */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+/* Taps during the short animation still reach the new page. */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(.page-exit) {
+  animation: 140ms ease-in both tc-vt-fade reverse;
+}
+
+::view-transition-new(.page-enter) {
+  animation:
+    220ms ease-out 100ms both tc-vt-fade,
+    340ms cubic-bezier(0.22, 1, 0.36, 1) 100ms both tc-vt-rise;
+}
+
+@keyframes tc-vt-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes tc-vt-rise {
+  from {
+    transform: translateY(14px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}

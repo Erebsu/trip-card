@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
+import { PageMotion } from "@/components/page-motion";
 import {
   TripCollabPanel,
   type CollaboratorRow,
@@ -50,7 +51,7 @@ export const metadata: Metadata = { title: "旅行工作台" };
 
 export default function TripPage({ params, searchParams }: PageProps<"/trips/[id]">) {
   return (
-    <div className="flex flex-col gap-6">
+    <PageMotion className="flex flex-col gap-6">
       <div className="flex items-center justify-between gap-4">
         <Link href="/trips" className="text-sm text-ink-soft hover:text-accent">
           ← 返回我的旅行
@@ -66,7 +67,7 @@ export default function TripPage({ params, searchParams }: PageProps<"/trips/[id
           />
         ))}
       </Suspense>
-    </div>
+    </PageMotion>
   );
 }
 

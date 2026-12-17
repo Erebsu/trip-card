@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
+import { PageMotion } from "@/components/page-motion";
 import { MiniPostcardBanner } from "@/components/postcard-art";
 import { Badge, Notice } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
@@ -28,7 +29,7 @@ type View = keyof typeof VIEWS;
 
 export default function TripsPage({ searchParams }: PageProps<"/trips">) {
   return (
-    <div className="flex flex-col gap-7">
+    <PageMotion className="flex flex-col gap-7">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
           <p className="font-mono text-xs tracking-[0.2em] text-ink-soft">POSTCARD COLLECTION</p>
@@ -50,7 +51,7 @@ export default function TripsPage({ searchParams }: PageProps<"/trips">) {
           />
         ))}
       </Suspense>
-    </div>
+    </PageMotion>
   );
 }
 

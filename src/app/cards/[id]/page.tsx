@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
+import { PageMotion } from "@/components/page-motion";
 import { Badge, Notice, Section } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import {
@@ -21,7 +22,7 @@ export const metadata: Metadata = { title: "管理卡片" };
 
 export default function CardPage({ params, searchParams }: PageProps<"/cards/[id]">) {
   return (
-    <div className="flex flex-col gap-8">
+    <PageMotion className="flex flex-col gap-8">
       <Link href="/cards" className="text-sm text-ink-soft hover:text-accent">
         ← 我的卡片
       </Link>
@@ -30,7 +31,7 @@ export default function CardPage({ params, searchParams }: PageProps<"/cards/[id
           <CardDetail id={p.id} claimed={sp.claimed === "1"} />
         ))}
       </Suspense>
-    </div>
+    </PageMotion>
   );
 }
 

@@ -4,18 +4,19 @@ import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { publicStorageUrl } from "@/lib/storage";
 import { isPlaceholderEmail } from "@/lib/login-identity";
+import { PageMotion } from "@/components/page-motion";
 import { AvatarForm, DeleteAccountForm, ProfileForm } from "./forms";
 
 export const metadata: Metadata = { title: "账号" };
 
 export default function AccountPage() {
   return (
-    <div className="flex flex-col gap-10">
+    <PageMotion className="flex flex-col gap-10">
       <h1 className="font-serif text-3xl font-semibold">账号设置</h1>
       <Suspense fallback={<p className="text-ink-soft">加载中…</p>}>
         <AccountSections />
       </Suspense>
-    </div>
+    </PageMotion>
   );
 }
 
