@@ -24,6 +24,7 @@ type PublicProfile = {
     start_date: string | null;
     end_date: string | null;
     cover_path: string | null;
+    postcard_style?: string | null;
   }>;
 };
 
@@ -99,7 +100,7 @@ async function TravelerProfile({ username }: { username: string }) {
                         <img src={cover} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />
                       </div>
                     ) : (
-                      <MiniPostcardBanner destination={t.destination} title={t.title} />
+                      <MiniPostcardBanner destination={t.destination} title={t.title} style={t.postcard_style} />
                     )}
                     <div className="flex flex-1 flex-col justify-between gap-2 p-5">
                       <span className="font-serif text-xl font-semibold group-hover:text-accent">{t.title}</span>

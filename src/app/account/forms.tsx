@@ -4,7 +4,41 @@ import { useActionState, useRef, useState, useTransition, type FormEvent } from 
 import { AvatarCropper, type AvatarCropHandle } from "@/components/avatar-cropper";
 import { Field, FormMessage, SubmitButton, useEditFormAction } from "@/components/form";
 import { initialFormState } from "@/lib/form-state";
-import { deleteAccount, updateProfile, uploadAvatar } from "./actions";
+import { deleteAccount, setShowOnPostcard, updateProfile, uploadAvatar } from "./actions";
+
+/** One switch: show nickname + avatar on postcards, or sign as "一位旅行者". */
+export function PostcardPrivacyForm({ show }: { show: boolean }) {
+  const [state, action, pending] = useActionState(setShowOnPostcard, initialFormState);
+  const [on, setOn] = useState(show);
+  return (
+    <form action={action} className="flex flex-col gap-3">
+      <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border border-line bg-paper-raised px-4 py-3">
+        <span className="flex flex-col gap-0.5">
+          <span className="text-sm font-semibold">明信片上显示我的昵称和头像</span>
+          <span className="text-xs text-ink-soft">
+            {on
+              ? "别人碰卡能看到你的昵称、头像，点名字能进你的公开主页。"
+              : "别人碰卡只看到“由一位旅行者寄出”，看不到你的昵称、头像和主页。"}
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          name="show"
+          value="1"
+          checked={on}
+          disabled={pending}
+          onChange={(e) => {
+            setOn(e.target.checked);
+            e.currentTarget.form?.requestSubmit();
+          }}
+          className="mt-1 size-5 shrink-0 accent-[var(--accent)]"
+        />
+      </label>
+      <FormMessage state={state} />
+    </form>
+  );
+}
 
 export function ProfileForm({
   displayName,

@@ -65,6 +65,7 @@ type TripRow = {
   visibility: TripVisibility;
   status: TripStatus;
   trashed_at: string | null;
+  postcard_style: string | null;
 };
 
 async function TripList({
@@ -81,7 +82,7 @@ async function TripList({
 
   let query = supabase
     .from("trips")
-    .select("id, owner_id, title, destination, start_date, end_date, visibility, status, trashed_at")
+    .select("id, owner_id, title, destination, start_date, end_date, visibility, status, trashed_at, postcard_style")
     .eq("status", VIEWS[view].status);
   query =
     view === "trash"
@@ -165,7 +166,7 @@ async function TripList({
                 href={`/trips/${t.id}`}
                 className="tc-card group flex h-full flex-col overflow-hidden rounded-3xl transition hover:-translate-y-1 hover:border-accent"
               >
-                <MiniPostcardBanner destination={t.destination} title={t.title} />
+                <MiniPostcardBanner destination={t.destination} title={t.title} style={t.postcard_style} />
                 <div className="flex flex-1 flex-col justify-between gap-4 p-5">
                   <div className="flex flex-col gap-1.5">
                     <div className="flex items-center justify-between gap-2">

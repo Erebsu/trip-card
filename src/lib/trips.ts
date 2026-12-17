@@ -57,6 +57,51 @@ export const tripContentSchema = z
 
 export const visibilitySchema = z.enum(TRIP_VISIBILITIES, "请选择可见范围");
 
+/** Postcard colour themes (ids match POSTCARD_THEMES in components/postcard-art). */
+export const POSTCARD_STYLE_IDS = ["imperial", "emerald", "coastal", "nordic", "midnight"] as const;
+export type PostcardStyleId = (typeof POSTCARD_STYLE_IDS)[number];
+
+/** "" = automatic (picked from the destination). */
+export const postcardStyleSchema = z
+  .union([z.literal(""), z.enum(POSTCARD_STYLE_IDS)], "明信片风格不正确")
+  .transform((v) => (v === "" ? null : v));
+
+export const TRIP_TAG_MAX = 8;
+export const TRIP_TAG_LEN = 12;
+export const SUGGESTED_TRIP_TAGS = [
+  "美食",
+  "自然风光",
+  "城市漫步",
+  "海边",
+  "古镇",
+  "徒步",
+  "拍照",
+  "亲子",
+  "情侣",
+  "独自旅行",
+  "朋友结伴",
+  "毕业旅行",
+] as const;
+
+/** Tags arrive as repeated "tags" fields; trims, drops blanks and duplicates. */
+export const tripTagsSchema = z
+  .array(z.string())
+  .transform((list) => [...new Set(list.map((t) => t.trim().replace(/^#/, "")).filter(Boolean))])
+  .pipe(
+    z
+      .array(z.string().max(TRIP_TAG_LEN, `每个标签最多 ${TRIP_TAG_LEN} 字`))
+      .max(TRIP_TAG_MAX, `最多 ${TRIP_TAG_MAX} 个标签`),
+  );
+
+export function parseTripExtras(formData: FormData) {
+  return z
+    .object({ postcardStyle: postcardStyleSchema, tags: tripTagsSchema })
+    .safeParse({
+      postcardStyle: formData.get("postcardStyle") ?? "",
+      tags: formData.getAll("tags").map(String),
+    });
+}
+
 export function parseTripForm(formData: FormData) {
   return tripContentSchema.safeParse({
     title: formData.get("title") ?? "",

@@ -6,18 +6,20 @@ import { z } from "zod";
 import { getActionContext } from "@/lib/auth";
 import { dbErrorMessage } from "@/lib/action-errors";
 import type { FormState } from "@/lib/form-state";
-import { parseTripForm, uuidSchema, visibilitySchema } from "@/lib/trips";
+import { parseTripExtras, parseTripForm, uuidSchema, visibilitySchema } from "@/lib/trips";
 
 const EXPIRED: FormState = { message: "登录已过期，请重新登录。" };
 const BAD_ID: FormState = { message: "参数不正确。" };
 
 export async function createTrip(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = parseTripForm(formData);
+  const extras = parseTripExtras(formData);
   const visibility = visibilitySchema.safeParse(formData.get("visibility") ?? "private");
-  if (!parsed.success || !visibility.success) {
+  if (!parsed.success || !extras.success || !visibility.success) {
     return {
       fieldErrors: {
         ...(parsed.success ? {} : z.flattenError(parsed.error).fieldErrors),
+        ...(extras.success ? {} : z.flattenError(extras.error).fieldErrors),
         ...(visibility.success ? {} : { visibility: ["请选择可见范围"] }),
       },
     };
@@ -37,6 +39,8 @@ export async function createTrip(_prev: FormState, formData: FormData): Promise<
       end_date: t.endDate,
       summary: t.summary,
       visibility: visibility.data,
+      postcard_style: extras.data.postcardStyle,
+      tags: extras.data.tags,
     })
     .select("id")
     .single();
@@ -50,6 +54,8 @@ export async function updateTrip(_prev: FormState, formData: FormData): Promise<
   if (!id.success) return BAD_ID;
   const parsed = parseTripForm(formData);
   if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
+  const extras = parseTripExtras(formData);
+  if (!extras.success) return { fieldErrors: z.flattenError(extras.error).fieldErrors };
 
   // Only owners see the visibility control; editors' forms don't send it and
   // the trips_guard trigger rejects it anyway.
@@ -69,6 +75,8 @@ export async function updateTrip(_prev: FormState, formData: FormData): Promise<
       start_date: t.startDate,
       end_date: t.endDate,
       summary: t.summary,
+      postcard_style: extras.data.postcardStyle,
+      tags: extras.data.tags,
       ...(visibility ? { visibility: visibility.data } : {}),
     })
     .eq("id", id.data)

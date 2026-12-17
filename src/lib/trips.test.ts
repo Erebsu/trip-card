@@ -1,5 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { formatDateRange, parseTripForm } from "./trips";
+import { formatDateRange, parseTripExtras, parseTripForm } from "./trips";
+
+describe("parseTripExtras", () => {
+  const fd = (style: string, tags: string[]) => {
+    const f = new FormData();
+    f.set("postcardStyle", style);
+    for (const t of tags) f.append("tags", t);
+    return f;
+  };
+
+  it("accepts a theme or automatic, and cleans tags", () => {
+    const r = parseTripExtras(fd("coastal", [" 美食 ", "#海边", "美食", ""]));
+    expect(r.success && r.data).toEqual({ postcardStyle: "coastal", tags: ["美食", "海边"] });
+    const auto = parseTripExtras(fd("", []));
+    expect(auto.success && auto.data).toEqual({ postcardStyle: null, tags: [] });
+  });
+
+  it("rejects unknown themes, too many or too long tags", () => {
+    expect(parseTripExtras(fd("rainbow", [])).success).toBe(false);
+    expect(parseTripExtras(fd("", ["1", "2", "3", "4", "5", "6", "7", "8", "9"])).success).toBe(false);
+    expect(parseTripExtras(fd("", ["这是一个特别特别特别长的标签"])).success).toBe(false);
+  });
+});
 
 function form(fields: Record<string, string>) {
   const fd = new FormData();

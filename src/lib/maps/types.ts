@@ -1,6 +1,22 @@
 import { toCoordSystem, type CoordSystem, type LngLat, type MapRegion } from "./coords";
 import { inferLandmarkKind } from "./landmarks";
 
+/** What a place is on the postcard: a sight, a meal ("吃过") or a stay ("住过"). */
+export const PLACE_KINDS = ["sight", "eat", "stay"] as const;
+export type PlaceKind = (typeof PLACE_KINDS)[number];
+
+export const placeKindLabel: Record<PlaceKind, string> = {
+  sight: "景点",
+  eat: "吃过",
+  stay: "住过",
+};
+
+/** Default kind for a newly added place, guessed from its name / map category. */
+export function inferPlaceKind(name: string, category: string | null | undefined): PlaceKind {
+  const k = inferLandmarkKind(name, category);
+  return k === "food" ? "eat" : k === "stay" ? "stay" : "sight";
+}
+
 /** Sanitized place shape shared by trip editor, NFC card page, and map renderers. */
 export type PlaceSummary = {
   id: string;
@@ -15,6 +31,11 @@ export type PlaceSummary = {
   category: string | null;
   note: string | null;
   sortOrder: number;
+  kind: PlaceKind;
+  /** 1–5 stars, eat/stay only. */
+  rating: number | null;
+  /** Free text, e.g. "人均 ¥80" or "¥680 / 晚". */
+  price: string | null;
 };
 
 export type DbPlaceRow = {
@@ -30,9 +51,13 @@ export type DbPlaceRow = {
   category: string | null;
   note: string | null;
   sort_order: number;
+  kind?: PlaceKind | null;
+  rating?: number | null;
+  price?: string | null;
 };
 
 export function fromDbPlace(row: DbPlaceRow): PlaceSummary {
+  const kind = PLACE_KINDS.includes(row.kind as PlaceKind) ? (row.kind as PlaceKind) : "sight";
   return {
     id: row.id,
     name: row.name,
@@ -46,6 +71,9 @@ export function fromDbPlace(row: DbPlaceRow): PlaceSummary {
     category: row.category,
     note: row.note,
     sortOrder: row.sort_order,
+    kind,
+    rating: row.rating == null ? null : Number(row.rating),
+    price: row.price ?? null,
   };
 }
 

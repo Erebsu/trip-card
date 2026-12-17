@@ -1,37 +1,46 @@
 "use client";
 
 import { useState, type ChangeEvent } from "react";
+import { stripJpegMetadata } from "@/lib/image-metadata";
 
-/** Skip re-encoding files that are already small and within the size limit. */
-const KEEP_BELOW_BYTES = 350 * 1024;
-
+/**
+ * Re-draws every photo on a canvas: that shrinks big photos and, just as
+ * important, drops all metadata (GPS location, camera, time) because a canvas
+ * never carries EXIF over.
+ */
 async function compressImage(file: File, maxSide: number, quality: number): Promise<File> {
   if (!file.type.startsWith("image/")) return file;
   // Honour EXIF rotation so phone photos aren't sideways.
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
   try {
     const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
-    if (scale === 1 && file.size <= KEEP_BELOW_BYTES) return file;
-
     const w = Math.round(bitmap.width * scale);
     const h = Math.round(bitmap.height * scale);
     const canvas = document.createElement("canvas");
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext("2d");
-    if (!ctx) return file;
+    if (!ctx) throw new Error("no canvas");
     // JPEG has no alpha: paint transparent PNG areas white instead of black.
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, w, h);
     ctx.drawImage(bitmap, 0, 0, w, h);
 
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
-    if (!blob || blob.size >= file.size) return file;
+    if (!blob) throw new Error("encode failed");
     const name = file.name.replace(/\.[^.]+$/, "") + ".jpg";
     return new File([blob], name, { type: "image/jpeg", lastModified: file.lastModified });
   } finally {
     bitmap.close();
   }
+}
+
+/** Fallback when the canvas route fails: strip JPEG metadata byte-wise. */
+async function stripOnly(file: File): Promise<File> {
+  if (file.type !== "image/jpeg") return file;
+  const clean = stripJpegMetadata(new Uint8Array(await file.arrayBuffer()));
+  if (!clean) return file;
+  return new File([clean as Uint8Array<ArrayBuffer>], file.name, { type: "image/jpeg", lastModified: file.lastModified });
 }
 
 /**
@@ -61,21 +70,36 @@ export function ImageFileInput({
       setStatus(null);
       return;
     }
-    input.setCustomValidity("照片正在压缩，请稍等一下再提交。");
-    setStatus("正在压缩照片…");
+    input.setCustomValidity("照片正在处理，请稍等一下再提交。");
+    setStatus("正在处理照片…");
+    const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.round(n / 1024)} KB`);
+    const replace = (f: File) => {
+      const dt = new DataTransfer();
+      dt.items.add(f);
+      input.files = dt.files;
+    };
     try {
       const small = await compressImage(file, maxSide, quality);
-      if (small !== file) {
-        const dt = new DataTransfer();
-        dt.items.add(small);
-        input.files = dt.files;
-      }
-      const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.round(n / 1024)} KB`);
-      setStatus(small === file ? null : `已压缩：${kb(file.size)} → ${kb(small.size)}`);
+      replace(small);
+      setStatus(
+        small.size < file.size
+          ? `已压缩并去掉拍摄位置：${kb(file.size)} → ${kb(small.size)}`
+          : "已去掉拍摄位置等信息",
+      );
     } catch {
-      // Unsupported format or old browser: upload the original; the server
+      // Old browser / unusual format: at least strip JPEG metadata. The server
       // still enforces type and size limits.
-      setStatus(null);
+      try {
+        const clean = await stripOnly(file);
+        if (clean !== file) {
+          replace(clean);
+          setStatus("已去掉拍摄位置等信息");
+        } else {
+          setStatus(null);
+        }
+      } catch {
+        setStatus(null);
+      }
     } finally {
       input.setCustomValidity("");
     }

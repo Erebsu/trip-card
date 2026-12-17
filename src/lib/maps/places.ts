@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { COORD_SYSTEMS, MAP_REGIONS, type MapRegion } from "./coords";
-import type { PlaceSummary } from "./types";
+import { PLACE_KINDS, type PlaceSummary } from "./types";
 
 const optionalText = (max: number, msg: string) =>
   z
@@ -14,6 +14,17 @@ const finiteNumber = (min: number, max: number, msg: string) =>
     .number()
     .refine((n) => Number.isFinite(n) && n >= min && n <= max, { message: msg });
 
+/** "" = not set; omitted (undefined) = guess from the name / category. */
+const optionalKind = z
+  .union([z.literal(""), z.enum(PLACE_KINDS)], "类型不正确")
+  .transform((v) => (v === "" ? undefined : v))
+  .optional();
+
+/** "" or "0" = no rating. */
+const optionalRating = z
+  .union([z.literal(""), z.coerce.number().int().min(0).max(5)], "评分是 1–5 星")
+  .transform((v) => (v === "" || v === 0 ? null : v));
+
 export const placeCreateSchema = z.object({
   tripId: z.uuid("旅行编号不正确"),
   name: z.string().trim().min(1, "请填写地点名称").max(120, "地点名称最多 120 字"),
@@ -26,6 +37,7 @@ export const placeCreateSchema = z.object({
   providerPlaceId: optionalText(120, "来源编号过长"),
   category: optionalText(80, "分类过长"),
   note: optionalText(1000, "备注最多 1000 字"),
+  kind: optionalKind,
 });
 
 export const placeUpdateNoteSchema = z.object({
@@ -34,6 +46,9 @@ export const placeUpdateNoteSchema = z.object({
   name: z.string().trim().min(1, "请填写地点名称").max(120, "地点名称最多 120 字"),
   category: optionalText(80, "图标分类过长").optional(),
   note: optionalText(1000, "备注最多 1000 字"),
+  kind: z.enum(PLACE_KINDS, "类型不正确").default("sight"),
+  rating: optionalRating.default(null),
+  price: optionalText(40, "价格最多 40 字").default(null),
 });
 
 export const placeDeleteSchema = z.object({

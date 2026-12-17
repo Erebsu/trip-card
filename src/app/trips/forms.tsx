@@ -2,8 +2,17 @@
 
 import { useEffect, useState } from "react";
 import { Field, FormMessage, SubmitButton, TextArea, useEditFormAction } from "@/components/form";
+import { POSTCARD_THEMES } from "@/components/postcard-art";
 import { initialFormState } from "@/lib/form-state";
-import { TRIP_VISIBILITIES, visibilityHint, visibilityLabel, type TripVisibility } from "@/lib/trips";
+import {
+  SUGGESTED_TRIP_TAGS,
+  TRIP_TAG_LEN,
+  TRIP_TAG_MAX,
+  TRIP_VISIBILITIES,
+  visibilityHint,
+  visibilityLabel,
+  type TripVisibility,
+} from "@/lib/trips";
 import { createTrip, updateTrip } from "./actions";
 
 export type TripFormValues = {
@@ -14,6 +23,9 @@ export type TripFormValues = {
   endDate: string;
   summary: string;
   visibility: TripVisibility;
+  /** "" = automatic */
+  postcardStyle: string;
+  tags: string[];
 };
 
 const empty: TripFormValues = {
@@ -23,6 +35,8 @@ const empty: TripFormValues = {
   endDate: "",
   summary: "",
   visibility: "private",
+  postcardStyle: "",
+  tags: [],
 };
 
 const QUICK_DAYS = [
@@ -160,6 +174,10 @@ export function TripForm({
 
       <TextArea label="简介" name="summary" defaultValue={values.summary} maxLength={4000} rows={4} errors={err.summary} hint="会显示在卡片主页上。" />
 
+      <PostcardStylePicker defaultValue={values.postcardStyle} errors={err.postcardStyle} />
+
+      <TagPicker defaultValue={values.tags} errors={err.tags} />
+
       {canChangeVisibility && (
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1.5 text-sm font-medium">谁能看到</legend>
@@ -180,5 +198,114 @@ export function TripForm({
         <SubmitButton pending={pending}>{editing ? "保存修改" : "创建旅行"}</SubmitButton>
       </div>
     </form>
+  );
+}
+
+function PostcardStylePicker({ defaultValue, errors }: { defaultValue: string; errors?: string[] }) {
+  const [style, setStyle] = useState(defaultValue);
+  const options = [
+    { id: "", label: "自动", gradient: "conic-gradient(from 90deg, #b8422f, #2b6e59, #447b96, #426487, #2c3556, #b8422f)" },
+    ...POSTCARD_THEMES.map((t) => ({ id: t.id as string, label: t.label, gradient: t.gradient })),
+  ];
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-1.5 text-sm font-medium">明信片风格</legend>
+      <input type="hidden" name="postcardStyle" value={style} />
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+        {options.map((o) => {
+          const active = style === o.id;
+          return (
+            <button
+              key={o.id || "auto"}
+              type="button"
+              onClick={() => setStyle(o.id)}
+              aria-pressed={active}
+              className={`flex flex-col overflow-hidden rounded-xl border-2 text-xs transition ${
+                active ? "border-accent shadow-sm" : "border-line hover:border-ink-soft"
+              }`}
+            >
+              <span aria-hidden className="h-10 w-full" style={{ background: o.gradient }} />
+              <span className={`px-1 py-1.5 ${active ? "font-semibold text-ink" : "text-ink-soft"}`}>{o.label}</span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-xs text-ink-soft">没有封面照片时，明信片用这个配色。“自动”会按目的地挑选。</p>
+      {errors && <p className="text-sm text-danger">{errors[0]}</p>}
+    </fieldset>
+  );
+}
+
+function TagPicker({ defaultValue, errors }: { defaultValue: string[]; errors?: string[] }) {
+  const [tags, setTags] = useState<string[]>(defaultValue);
+  const [custom, setCustom] = useState("");
+  const full = tags.length >= TRIP_TAG_MAX;
+  const extraTags = tags.filter((t) => !(SUGGESTED_TRIP_TAGS as readonly string[]).includes(t));
+
+  function toggle(tag: string) {
+    setTags((list) => (list.includes(tag) ? list.filter((t) => t !== tag) : list.length >= TRIP_TAG_MAX ? list : [...list, tag]));
+  }
+
+  function addCustom() {
+    const tag = custom.trim().replace(/^#/, "").slice(0, TRIP_TAG_LEN);
+    if (!tag) return;
+    if (!tags.includes(tag) && !full) setTags([...tags, tag]);
+    setCustom("");
+  }
+
+  const chip = (tag: string, active: boolean, onClick: () => void, extra?: string) => (
+    <button
+      key={tag}
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      disabled={!active && full}
+      className={`rounded-full border px-3 py-1.5 text-xs font-medium transition disabled:opacity-40 ${
+        active ? "border-accent bg-accent text-accent-ink" : "border-line bg-paper-raised hover:border-accent hover:text-accent"
+      }`}
+    >
+      #{tag}
+      {extra}
+    </button>
+  );
+
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-1.5 text-sm font-medium">
+        旅行标签 <span className="font-normal text-ink-soft">（可选，最多 {TRIP_TAG_MAX} 个）</span>
+      </legend>
+      {tags.map((t) => (
+        <input key={t} type="hidden" name="tags" value={t} />
+      ))}
+      <div className="flex flex-wrap gap-2">
+        {SUGGESTED_TRIP_TAGS.map((t) => chip(t, tags.includes(t), () => toggle(t)))}
+        {extraTags.map((t) => chip(t, true, () => toggle(t), " ✕"))}
+      </div>
+      <div className="flex gap-2">
+        <input
+          value={custom}
+          onChange={(e) => setCustom(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              addCustom();
+            }
+          }}
+          maxLength={TRIP_TAG_LEN}
+          disabled={full}
+          placeholder={full ? "标签已满" : "自己写一个，例如：第一次出国"}
+          className="min-w-0 flex-1 rounded-xl border border-line bg-paper-raised px-3 py-2 text-sm outline-none focus:border-accent disabled:opacity-50"
+        />
+        <button
+          type="button"
+          onClick={addCustom}
+          disabled={full || !custom.trim()}
+          className="shrink-0 rounded-xl border border-line px-4 py-2 text-sm font-medium hover:border-accent hover:text-accent disabled:opacity-40"
+        >
+          添加
+        </button>
+      </div>
+      {errors && <p className="text-sm text-danger">{errors[0]}</p>}
+    </fieldset>
   );
 }

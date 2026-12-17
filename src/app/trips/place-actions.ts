@@ -11,6 +11,7 @@ import {
   placeMoveSchema,
   placeUpdateNoteSchema,
 } from "@/lib/maps/places";
+import { inferPlaceKind } from "@/lib/maps/types";
 
 const EXPIRED: FormState = { message: "登录已过期，请重新登录。" };
 
@@ -27,6 +28,7 @@ export async function addPlace(_prev: FormState, formData: FormData): Promise<Fo
     providerPlaceId: formData.get("providerPlaceId") ?? "",
     category: formData.get("category") ?? "",
     note: formData.get("note") ?? "",
+    kind: formData.get("kind") ?? undefined,
   });
   if (!parsed.success) {
     return {
@@ -62,6 +64,7 @@ export async function addPlace(_prev: FormState, formData: FormData): Promise<Fo
     category: p.category,
     note: p.note,
     sort_order: nextOrder,
+    kind: p.kind ?? inferPlaceKind(p.name, p.category),
   });
   if (error) return { message: dbErrorMessage(error) };
 
@@ -77,6 +80,9 @@ export async function updatePlace(_prev: FormState, formData: FormData): Promise
     name: formData.get("name") ?? "",
     category: rawCategory === null ? undefined : String(rawCategory),
     note: formData.get("note") ?? "",
+    kind: formData.get("kind") ?? "sight",
+    rating: formData.get("rating") ?? "",
+    price: formData.get("price") ?? "",
   });
   if (!parsed.success) {
     return {
@@ -88,11 +94,16 @@ export async function updatePlace(_prev: FormState, formData: FormData): Promise
   const ctx = await getActionContext();
   if (!ctx) return EXPIRED;
 
+  // Rating and price only mean something for meals and stays.
+  const isRecord = parsed.data.kind !== "sight";
   const { data, error } = await ctx.supabase
     .from("places")
     .update({
       name: parsed.data.name,
       note: parsed.data.note,
+      kind: parsed.data.kind,
+      rating: isRecord ? parsed.data.rating : null,
+      price: isRecord ? parsed.data.price : null,
       ...(parsed.data.category !== undefined ? { category: parsed.data.category } : {}),
     })
     .eq("id", parsed.data.id)

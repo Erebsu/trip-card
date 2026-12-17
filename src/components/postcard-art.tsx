@@ -320,11 +320,14 @@ export function PostcardHero({
 export function MiniPostcardBanner({
   destination,
   title,
+  style,
 }: {
   destination?: string | null;
   title: string;
+  /** Owner-chosen theme; null/undefined = inferred from destination. */
+  style?: string | null;
 }) {
-  const themeId = inferPostcardTheme(destination, title);
+  const themeId = (POSTCARD_THEMES.some((t) => t.id === style) ? style : inferPostcardTheme(destination, title)) as PostcardThemeId;
   const theme = POSTCARD_THEMES.find((t) => t.id === themeId) ?? POSTCARD_THEMES[0];
   return (
     <div

@@ -40,6 +40,7 @@ import {
   statusLabel,
   uuidSchema,
   visibilityLabel,
+  type PostcardStyleId,
   type TripRole,
   type TripStatus,
   type TripVisibility,
@@ -83,6 +84,8 @@ type Trip = {
   share_token_hash: string | null;
   visibility: TripVisibility;
   status: TripStatus;
+  postcard_style: PostcardStyleId | null;
+  tags: string[] | null;
 };
 
 async function TripDetail({
@@ -114,7 +117,7 @@ async function TripDetail({
   ] = await Promise.all([
     supabase
       .from("trips")
-      .select("id, owner_id, title, destination, start_date, end_date, summary, cover_path, share_token_hash, visibility, status")
+      .select("id, owner_id, title, destination, start_date, end_date, summary, cover_path, share_token_hash, visibility, status, postcard_style, tags")
       .eq("id", id)
       .maybeSingle<Trip>(),
     supabase
@@ -125,7 +128,7 @@ async function TripDetail({
     supabase.from("cards").select("id, card_name, status").eq("active_trip_id", id).order("created_at"),
     supabase
       .from("places")
-      .select("id, name, address, lng, lat, coord_system, region, provider, provider_place_id, category, note, sort_order")
+      .select("id, name, address, lng, lat, coord_system, region, provider, provider_place_id, category, note, sort_order, kind, rating, price")
       .eq("trip_id", id)
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: true }),
@@ -290,6 +293,8 @@ async function TripDetail({
               endDate: trip.end_date ?? "",
               summary: trip.summary ?? "",
               visibility: trip.visibility,
+              postcardStyle: trip.postcard_style ?? "",
+              tags: trip.tags ?? [],
             }}
           />
         ) : (
@@ -351,11 +356,13 @@ async function TripDetail({
   return (
     <div className="flex flex-col gap-6">
       <PostcardHero
+        key={trip.postcard_style ?? "auto"}
         compact
         title={trip.title}
         destination={trip.destination}
         dates={dates}
         coverUrl={coverUrl}
+        initialTheme={trip.postcard_style ?? undefined}
         eyebrow="TRIP WORKBENCH"
         badges={
           <>

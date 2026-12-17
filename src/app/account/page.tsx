@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { publicStorageUrl } from "@/lib/storage";
 import { isPlaceholderEmail } from "@/lib/login-identity";
 import { PageMotion } from "@/components/page-motion";
-import { AvatarForm, DeleteAccountForm, ProfileForm } from "./forms";
+import { AvatarForm, DeleteAccountForm, PostcardPrivacyForm, ProfileForm } from "./forms";
 
 export const metadata: Metadata = { title: "账号" };
 
@@ -34,7 +34,7 @@ async function AccountSections() {
   const supabase = await createClient();
   const { data: profile } = await supabase
     .from("profiles")
-    .select("display_name, username, bio, avatar_path")
+    .select("display_name, username, bio, avatar_path, show_on_postcard")
     .eq("id", user.id)
     .single();
   const avatar = publicStorageUrl("avatars", profile?.avatar_path);
@@ -52,6 +52,12 @@ async function AccountSections() {
           username={profile?.username ?? ""}
           bio={profile?.bio ?? ""}
         />
+      </Section>
+      <Section title="隐私">
+        <PostcardPrivacyForm show={profile?.show_on_postcard ?? true} />
+        <p className="mt-3 text-xs text-ink-soft">
+          你的邮箱、密码和私密旅行任何时候都不会给别人看到。上传的照片会自动去掉拍摄位置等信息。
+        </p>
       </Section>
       <Section title="头像">
         <div className="flex items-start gap-5">

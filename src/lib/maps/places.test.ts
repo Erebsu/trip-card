@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { wgs84ToGcj02 } from "./coords";
 import { defaultMapRegionForPlaces, placeCreateSchema, placeUpdateNoteSchema } from "./places";
-import { buildNavigationLinks, buildServiceLinks, fromDbPlace } from "./types";
+import { buildNavigationLinks, buildServiceLinks, fromDbPlace, inferPlaceKind } from "./types";
 
 const TRIP_ID = "11111111-1111-4111-8111-111111111111";
 const PLACE_ID = "22222222-2222-4222-8222-222222222222";
@@ -61,6 +61,25 @@ describe("place schemas", () => {
     expect(
       placeUpdateNoteSchema.safeParse({ id: PLACE_ID, tripId: TRIP_ID, name: "   ", note: "" }).success,
     ).toBe(false);
+  });
+
+  it("parses eat/stay records: kind, stars and price", () => {
+    const base = { id: PLACE_ID, tripId: TRIP_ID, name: "楼外楼", note: "西湖醋鱼不错" };
+    const eat = placeUpdateNoteSchema.parse({ ...base, kind: "eat", rating: "4", price: " ¥120 " });
+    expect(eat).toMatchObject({ kind: "eat", rating: 4, price: "¥120" });
+
+    const plain = placeUpdateNoteSchema.parse(base);
+    expect(plain).toMatchObject({ kind: "sight", rating: null, price: null });
+
+    expect(placeUpdateNoteSchema.parse({ ...base, kind: "stay", rating: "0" }).rating).toBeNull();
+    expect(placeUpdateNoteSchema.safeParse({ ...base, kind: "eat", rating: "6" }).success).toBe(false);
+    expect(placeUpdateNoteSchema.safeParse({ ...base, kind: "shop" }).success).toBe(false);
+  });
+
+  it("guesses eat / stay from the map category when adding", () => {
+    expect(inferPlaceKind("楼外楼", "餐饮服务;中餐厅")).toBe("eat");
+    expect(inferPlaceKind("西湖国宾馆", "住宿服务;宾馆酒店")).toBe("stay");
+    expect(inferPlaceKind("断桥残雪", "风景名胜")).toBe("sight");
   });
 });
 

@@ -11,10 +11,13 @@ import { coordSystemLabel, regionLabel } from "@/lib/maps/places";
 import {
   buildNavigationLinks,
   buildServiceLinks,
+  PLACE_KINDS,
+  type PlaceKind,
   type PlaceSearchResult,
   type PlaceSummary,
   type TripRouteSummary,
 } from "@/lib/maps/types";
+import { PlaceKindTag, Stars } from "../place-record";
 import { LandmarkIcon, PlaceLandmarkBadge } from "./landmark-icon";
 import { TripMap, type MapPublicConfig } from "./trip-map";
 
@@ -207,6 +210,75 @@ function LandmarkKindSelector({
   );
 }
 
+/** Sight / 吃过 / 住过 switch, plus stars and price for meals and stays. */
+function PlaceRecordFields({ place }: { place: PlaceSummary }) {
+  const [kind, setKind] = useState<PlaceKind>(place.kind);
+  const [rating, setRating] = useState(place.rating ?? 0);
+  const isRecord = kind !== "sight";
+
+  return (
+    <div className="flex flex-col gap-2.5">
+      <input type="hidden" name="kind" value={kind} />
+      <input type="hidden" name="rating" value={isRecord ? String(rating) : ""} />
+      <div className="flex flex-col gap-1.5">
+        <span className="text-ink-soft">这是</span>
+        <div className="grid grid-cols-3 gap-1.5">
+          {PLACE_KINDS.map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setKind(k)}
+              aria-pressed={kind === k}
+              className={`rounded-xl border px-2 py-2 text-sm transition ${
+                kind === k ? "border-accent bg-accent/10 font-semibold text-ink" : "border-line bg-paper-raised text-ink-soft hover:border-ink-soft"
+              }`}
+            >
+              {k === "sight" ? "景点 / 打卡" : k === "eat" ? "吃过" : "住过"}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {isRecord && (
+        <div className="tc-rise flex flex-col gap-2.5 rounded-xl border border-line bg-paper-raised p-3">
+          <div className="flex flex-col gap-1">
+            <span className="text-ink-soft">打几星</span>
+            <div className="flex items-center gap-1" role="radiogroup" aria-label="评分">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  role="radio"
+                  aria-checked={rating === n}
+                  aria-label={`${n} 星`}
+                  onClick={() => setRating(rating === n ? 0 : n)}
+                  className={`grid size-10 place-items-center rounded-lg text-2xl leading-none transition ${
+                    n <= rating ? "text-[#d98a1c]" : "text-ink-soft/30 hover:text-[#d98a1c]/60"
+                  }`}
+                >
+                  ★
+                </button>
+              ))}
+              {rating > 0 && <span className="ml-1 text-xs text-ink-soft">再点一次取消</span>}
+            </div>
+          </div>
+          <label className="flex flex-col gap-1">
+            <span className="text-ink-soft">{kind === "eat" ? "人均" : "每晚价格"}（可选）</span>
+            <input
+              name="price"
+              defaultValue={place.price ?? ""}
+              maxLength={40}
+              placeholder={kind === "eat" ? "例如：¥80" : "例如：¥680 / 晚"}
+              className="rounded-lg border border-line bg-paper px-2.5 py-1.5 text-sm outline-none focus:border-accent"
+            />
+          </label>
+          <p className="text-[11px] text-ink-soft">想配照片：在“相册”里上传，“关联地标”选这家。</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PlaceListItem({
   tripId,
   place,
@@ -247,7 +319,16 @@ function PlaceListItem({
               lit={selected}
             />
             <span className="min-w-0 flex-1">
-              <span className="block font-serif text-base font-semibold break-words">{place.name}</span>
+              <span className="flex flex-wrap items-center gap-1.5">
+                <span className="font-serif text-base font-semibold break-words">{place.name}</span>
+                {place.kind !== "sight" && <PlaceKindTag kind={place.kind} />}
+              </span>
+              {(place.rating || place.price) && (
+                <span className="mt-0.5 flex items-center gap-2 text-xs">
+                  {place.rating ? <Stars value={place.rating} /> : null}
+                  {place.price && <span className="text-ink-soft">{place.price}</span>}
+                </span>
+              )}
               {place.address && (
                 <span className="block text-xs text-ink-soft break-words">{place.address}</span>
               )}
@@ -322,7 +403,7 @@ function PlaceListItem({
           <div className="pl-12">
             <details className="text-xs">
               <summary className="inline-flex cursor-pointer list-none items-center rounded-lg border border-line px-3 py-1.5 text-ink-soft select-none hover:border-ink-soft hover:text-ink [&::-webkit-details-marker]:hidden">
-                编辑 / 换图标 / 删除
+                {place.kind === "sight" ? "编辑 / 记成吃过住过 / 删除" : "编辑 / 打分 / 删除"}
               </summary>
               <div className="mt-2.5 flex flex-col gap-3 rounded-xl border border-line bg-paper p-3">
                 <FormMessage state={editState} />
@@ -340,15 +421,16 @@ function PlaceListItem({
                       className="rounded-lg border border-line bg-paper-raised px-2.5 py-1.5 text-sm outline-none focus:border-accent"
                     />
                   </label>
+                  <PlaceRecordFields place={place} />
                   <LandmarkKindSelector name="category" defaultKind={inferredKind} />
                   <label className="flex flex-col gap-1">
-                    <span className="text-ink-soft">备注（会显示在卡片明信片上）</span>
+                    <span className="text-ink-soft">备注 / 短评（会显示在卡片明信片上）</span>
                     <textarea
                       name="note"
                       defaultValue={place.note ?? ""}
                       maxLength={1000}
                       rows={2}
-                      placeholder="例如：提前一周预约门票、傍晚看日落最佳"
+                      placeholder="例如：招牌菜一定要点；房间能看到海"
                       className="rounded-lg border border-line bg-paper-raised px-2.5 py-1.5 text-sm outline-none focus:border-accent"
                     />
                   </label>

@@ -61,6 +61,26 @@ export async function updateProfile(_prev: FormState, formData: FormData): Promi
   return { ok: true, message: "已保存。" };
 }
 
+export async function setShowOnPostcard(_prev: FormState, formData: FormData): Promise<FormState> {
+  const show = formData.get("show") === "1";
+
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return { message: "登录已过期，请重新登录。" };
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({ show_on_postcard: show })
+    .eq("id", auth.user.id);
+  if (error) return { message: "保存失败，请稍后再试。" };
+
+  revalidatePath("/account");
+  return {
+    ok: true,
+    message: show ? "已开启：明信片上会显示你的昵称和头像。" : "已关闭：明信片上只显示“一位旅行者”。",
+  };
+}
+
 export async function uploadAvatar(_prev: FormState, formData: FormData): Promise<FormState> {
   const file = formData.get("avatar");
   if (!(file instanceof File) || file.size === 0) return { message: "请选择一张图片。" };
