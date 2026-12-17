@@ -13,6 +13,7 @@ import {
   type TripDaySummary,
   type TripRouteSummary,
 } from "@/lib/maps/types";
+import { SectionHeading } from "../section-heading";
 import { PlaceLandmarkBadge } from "./landmark-icon";
 import { TripMap, type MapPublicConfig } from "./trip-map";
 
@@ -45,11 +46,8 @@ export function CardTripMap({
   return (
     <div className="flex flex-col gap-6">
       {places.length > 0 && (
-        <section className="tc-rise flex flex-col gap-3">
-          <div className="flex items-baseline justify-between gap-2">
-            <h2 className="font-serif text-xl font-semibold">足迹地图</h2>
-            <span className="text-xs text-ink-soft">点击地标图标可点亮并导航</span>
-          </div>
+        <section className="tc-rise flex flex-col gap-4">
+          <SectionHeading kicker="FOOTPRINTS" title="足迹地图" aside="点地标可导航" />
           <TripMap
             places={places}
             routes={routes}
@@ -64,24 +62,24 @@ export function CardTripMap({
       {/* Segmented switcher when both itinerary days and places exist */}
       {days.length > 0 && places.length > 0 && (
         <div className="flex items-center justify-between gap-3">
-          <div className="inline-flex rounded-full border border-line bg-paper-raised p-1 text-xs shadow-xs">
+          <div className="inline-flex rounded-full border border-line bg-paper-raised p-1 text-[13px] shadow-xs">
             <button
               type="button"
               onClick={() => setTab("itinerary")}
-              className={`rounded-full px-4 py-1.5 font-semibold transition ${
-                tab === "itinerary" ? "bg-accent text-accent-ink shadow-xs" : "text-ink-soft hover:text-ink"
+              className={`rounded-full px-4 py-2 font-semibold transition ${
+                tab === "itinerary" ? "bg-ink text-paper-raised shadow-xs" : "text-ink-soft hover:text-ink"
               }`}
             >
-              每日行程（{days.length} 天）
+              每日行程 · {days.length} 天
             </button>
             <button
               type="button"
               onClick={() => setTab("places")}
-              className={`rounded-full px-4 py-1.5 font-semibold transition ${
-                tab === "places" ? "bg-accent text-accent-ink shadow-xs" : "text-ink-soft hover:text-ink"
+              className={`rounded-full px-4 py-2 font-semibold transition ${
+                tab === "places" ? "bg-ink text-paper-raised shadow-xs" : "text-ink-soft hover:text-ink"
               }`}
             >
-              全部地标（{places.length}）
+              全部地标 · {places.length}
             </button>
           </div>
         </div>
@@ -297,7 +295,7 @@ export function CardTripMap({
       {/* Places list view (when no itinerary days or user switches to Places tab) */}
       {(tab === "places" || days.length === 0) && places.length > 0 && (
         <section className="tc-rise flex flex-col gap-3">
-          {days.length === 0 && <h2 className="font-serif text-xl font-semibold">点亮的地标</h2>}
+          {days.length === 0 && <SectionHeading kicker="LANDMARKS" title="点亮的地标" />}
           <ol className="grid gap-3 sm:grid-cols-2">
             {places.map((place, index) => {
               const selected = place.id === selectedId;

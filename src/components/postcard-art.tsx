@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { inferLandmarkKind, LANDMARK_META } from "@/lib/maps/landmarks";
 import { LandmarkIcon } from "./map/landmark-icon";
 
@@ -171,9 +171,70 @@ function ScenicBackdropSvg({ theme }: { theme: PostcardTheme }) {
   );
 }
 
+/** "2027-04-01" -> { year: "2027", day: "04·01" } for the postmark. */
+function postmarkParts(date?: string | null): { year: string; day: string } | null {
+  const m = date?.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? { year: m[1], day: `${m[2]}·${m[3]}` } : null;
+}
+
+/** Perforated postage stamp in the theme's colours. */
+function PostageStamp({ theme, label }: { theme: PostcardTheme; label: string }) {
+  return (
+    <div aria-hidden className="tc-stamp pointer-events-none absolute right-4 top-4 z-[4] rotate-[4deg] sm:right-7 sm:top-6">
+      <div
+        className="relative flex h-20 w-[60px] flex-col items-center justify-between overflow-hidden py-1.5 text-white sm:h-[90px] sm:w-[70px]"
+        style={{ background: theme.gradient }}
+      >
+        <span className="text-[7px] font-bold tracking-[0.2em] opacity-90">TRIP CARD</span>
+        <svg viewBox="0 0 40 30" className="w-9 sm:w-10">
+          <circle cx="28" cy="9" r="5" fill={theme.sunColor} opacity="0.9" />
+          <path d="M0 30 L11 13 L19 22 L26 15 L40 30 Z" fill={theme.frontLayer} />
+          <path d="M0 30 L11 13 L19 22 L26 15 L40 30" fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth="1" />
+        </svg>
+        <span className="max-w-full truncate px-1 font-serif text-[10px] font-semibold">{label}</span>
+      </div>
+    </div>
+  );
+}
+
+/** Round cancellation mark with wavy lines, stamped over the stamp. */
+function Postmark({ date }: { date?: string | null }) {
+  // useId() contains characters like ":" or "«»"; keep the SVG href plain.
+  const id = `pm-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const parts = postmarkParts(date);
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 200 120"
+      className="pointer-events-none absolute right-12 top-14 z-[5] w-[150px] -rotate-[10deg] text-white/80 sm:right-16 sm:top-[4.6rem] sm:w-[180px]"
+      fill="none"
+      stroke="currentColor"
+    >
+      <defs>
+        <path id={id} d="M140,60 m-40,0 a40,40 0 1,1 80,0 a40,40 0 1,1 -80,0" />
+      </defs>
+      {[38, 50, 62, 74, 86].map((y) => (
+        <path key={y} d={`M4 ${y} q10 -6 20 0 t20 0 t20 0 t20 0`} strokeWidth="1.6" opacity="0.75" />
+      ))}
+      <circle cx="140" cy="60" r="52" strokeWidth="2.4" />
+      <circle cx="140" cy="60" r="29" strokeWidth="1.4" />
+      <text fill="currentColor" stroke="none" fontSize="10.5" fontWeight="700" letterSpacing="2.6">
+        <textPath href={`#${id}`}>TRIP CARD · AIR MAIL · POSTCARD ·</textPath>
+      </text>
+      <text x="140" y="58" textAnchor="middle" fill="currentColor" stroke="none" fontSize="13" fontWeight="800" letterSpacing="1">
+        {parts?.year ?? "TAP"}
+      </text>
+      <text x="140" y="73" textAnchor="middle" fill="currentColor" stroke="none" fontSize="10" fontWeight="600" letterSpacing="1">
+        {parts?.day ?? "NFC"}
+      </text>
+    </svg>
+  );
+}
+
 /**
- * Full illustrated scenic postcard hero with perforated ticket notches,
- * circular postmark stamp, and interactive mood switcher.
+ * Illustrated (or photo) postcard front plus a ruled "back" with the message.
+ * The full-size version reads like a travel poster: title at the bottom, a
+ * perforated stamp and a postmark in the corner.
  */
 export function PostcardHero({
   title,
@@ -186,6 +247,8 @@ export function PostcardHero({
   badges,
   footer,
   compact = false,
+  showThemeSwitch = true,
+  postmarkDate,
 }: {
   title: string;
   destination?: string | null;
@@ -197,17 +260,24 @@ export function PostcardHero({
   badges?: ReactNode;
   footer?: ReactNode;
   compact?: boolean;
+  /** Visitors don't need to recolour someone else's postcard. */
+  showThemeSwitch?: boolean;
+  /** Raw "YYYY-MM-DD" start date printed in the postmark. */
+  postmarkDate?: string | null;
 }) {
   const [themeId, setThemeId] = useState<PostcardThemeId>(
     initialTheme ?? inferPostcardTheme(destination, title),
   );
   const theme = POSTCARD_THEMES.find((t) => t.id === themeId) ?? POSTCARD_THEMES[0];
+  const stampLabel = (destination?.split(/[·、,，\s]+/).filter(Boolean).pop() ?? theme.label).slice(0, 4);
 
   return (
-    <header className="tc-card tc-rise relative overflow-hidden rounded-3xl">
-      {/* Illustrated scenic or uploaded photo upper postcard */}
+    <header className="tc-card tc-rise relative overflow-hidden rounded-[1.75rem]">
+      {/* Front of the postcard: illustration or uploaded cover photo */}
       <div
-        className={`relative overflow-hidden text-white ${compact ? "px-5 pb-6 pt-5 sm:px-7" : "px-6 pb-8 pt-6 sm:px-8 sm:pb-10 sm:pt-8"}`}
+        className={`relative flex flex-col overflow-hidden text-white ${
+          compact ? "px-5 pb-6 pt-5 sm:px-7" : "min-h-[20rem] px-5 pb-7 pt-5 sm:min-h-[24rem] sm:px-9 sm:pb-9 sm:pt-7"
+        }`}
         style={{ background: theme.gradient }}
       >
         {coverUrl ? (
@@ -221,25 +291,34 @@ export function PostcardHero({
             />
             <div
               aria-hidden
-              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/45 to-black/30"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/25"
             />
           </>
         ) : (
-          <ScenicBackdropSvg theme={theme} />
+          <>
+            <ScenicBackdropSvg theme={theme} />
+            <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
+          </>
         )}
 
-        {/* Subtle circular airmail postmark stamp */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute right-5 top-5 hidden size-20 -rotate-12 flex-col items-center justify-center rounded-full border-2 border-dashed border-white/45 text-[9px] font-bold tracking-[0.16em] text-white/75 sm:flex"
-        >
-          <span>AIR MAIL</span>
-          <span className="my-0.5 h-px w-10 bg-white/45" />
-          <span>TRIP CARD</span>
-        </div>
+        {compact ? (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute right-5 top-5 hidden size-20 -rotate-12 flex-col items-center justify-center rounded-full border-2 border-dashed border-white/45 text-[9px] font-bold tracking-[0.16em] text-white/75 sm:flex"
+          >
+            <span>AIR MAIL</span>
+            <span className="my-0.5 h-px w-10 bg-white/45" />
+            <span>TRIP CARD</span>
+          </div>
+        ) : (
+          <>
+            <PostageStamp theme={theme} label={stampLabel} />
+            <Postmark date={postmarkDate} />
+          </>
+        )}
 
-        <div className="relative z-10 flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className={`relative z-10 flex flex-col gap-3 ${compact ? "" : "flex-1"}`}>
+          <div className={`flex flex-wrap items-center gap-2 ${compact ? "justify-between" : "pr-28 sm:pr-48"}`}>
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-black/25 px-2.5 py-0.5 text-[11px] font-semibold tracking-[0.16em] text-white backdrop-blur-sm">
                 <span aria-hidden className="tc-led inline-block size-1.5 rounded-full bg-[#ff7966]" />
@@ -252,10 +331,9 @@ export function PostcardHero({
               )}
             </div>
 
-            {/* 1-click scenic cover mood dots (shown when using illustrated backdrop) */}
-            {!coverUrl && (
+            {showThemeSwitch && !coverUrl && (
               <div
-                className="flex items-center gap-1.5 rounded-full bg-black/25 px-2 py-1 backdrop-blur-sm sm:mr-24"
+                className={`flex items-center gap-1.5 rounded-full bg-black/25 px-2 py-1 backdrop-blur-sm ${compact ? "sm:mr-24" : ""}`}
                 title="切换明信片封面色"
               >
                 {POSTCARD_THEMES.map((t) => (
@@ -275,36 +353,47 @@ export function PostcardHero({
             )}
           </div>
 
-          <div className="flex flex-col gap-1.5 pt-1 sm:pr-24">
+          {!compact && <div className="min-h-16 flex-1" />}
+
+          <div className={`flex flex-col ${compact ? "gap-1.5 pt-1 sm:pr-24" : "gap-2"}`}>
+            {dates && (
+              <p
+                className={
+                  compact
+                    ? "order-2 text-xs font-medium text-white/85 sm:text-sm"
+                    : "text-xs font-semibold tracking-[0.14em] text-white/85 drop-shadow-sm sm:text-sm"
+                }
+              >
+                {dates}
+              </p>
+            )}
             <h1
-              className={`font-serif font-semibold leading-tight tracking-tight text-white drop-shadow-xs break-words ${
-                compact ? "text-2xl sm:text-3xl" : "text-3xl sm:text-5xl"
+              className={`font-serif font-semibold tracking-tight text-white break-words ${
+                compact
+                  ? "text-2xl leading-tight drop-shadow-xs sm:text-3xl"
+                  : "text-[2.15rem] leading-[1.12] drop-shadow-md sm:text-[3.4rem]"
               }`}
             >
               {title}
             </h1>
-            {dates && <p className="text-xs font-medium text-white/85 sm:text-sm">{dates}</p>}
           </div>
 
           {badges && <div className="flex flex-wrap items-center gap-2 pt-1">{badges}</div>}
         </div>
       </div>
 
-      {/* Perforated boarding-pass tear line + lower editorial card body */}
+      {/* Back of the postcard: ruled paper with the message and the sender */}
       {(summary || footer) && (
         <div className="relative bg-paper-raised">
-          {/* Semicircular ticket notches */}
-          <span
-            aria-hidden
-            className="absolute -left-2.5 -top-2.5 size-5 rounded-full border border-line bg-paper"
-          />
-          <span
-            aria-hidden
-            className="absolute -right-2.5 -top-2.5 size-5 rounded-full border border-line bg-paper"
-          />
-          <div className="flex flex-col gap-4 px-6 py-5 sm:px-8">
+          <span aria-hidden className="absolute -left-2.5 -top-2.5 size-5 rounded-full border border-line bg-paper" />
+          <span aria-hidden className="absolute -right-2.5 -top-2.5 size-5 rounded-full border border-line bg-paper" />
+          <div className={`flex flex-col gap-5 ${compact ? "px-6 py-5 sm:px-8" : "px-6 pb-6 pt-7 sm:px-10 sm:pb-8 sm:pt-8"}`}>
             {summary && (
-              <p className="text-sm leading-relaxed whitespace-pre-wrap text-ink/90 sm:text-base">
+              <p
+                className={`whitespace-pre-wrap text-ink/90 ${
+                  compact ? "text-sm leading-relaxed sm:text-base" : "tc-ruled font-serif text-[15px] sm:text-[17px]"
+                }`}
+              >
                 {summary}
               </p>
             )}

@@ -140,6 +140,64 @@ body {
 }
 
 /* ---------------------------------------------------------------------------
+ * Postcard details: ruled letter paper, perforated stamp, polaroid frames.
+ * ------------------------------------------------------------------------- */
+
+/* Ruled writing lines that follow the text's own line height. */
+.tc-ruled {
+  --tc-rule: 2em;
+  line-height: var(--tc-rule);
+  background-image: linear-gradient(
+    to bottom,
+    transparent calc(var(--tc-rule) - 1px),
+    color-mix(in srgb, var(--line) 90%, transparent) calc(var(--tc-rule) - 1px)
+  );
+  background-size: 100% var(--tc-rule);
+  background-attachment: local;
+}
+
+/* Postage stamp with punched edges (holes show what is behind it). */
+.tc-stamp {
+  padding: 5px;
+  background: radial-gradient(circle at center, transparent 2.6px, #fffdf9 3px) -5px -5px / 10px 10px;
+  filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.28));
+}
+
+/* Instant-photo frame. Slight alternating tilt on wider screens only. */
+.tc-polaroid {
+  background: #fffdf9;
+  padding: 8px 8px 0;
+  border-radius: 4px;
+  box-shadow:
+    0 1px 2px rgb(27 36 40 / 0.08),
+    0 12px 28px -14px rgb(27 36 40 / 0.35);
+  transition:
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 260ms ease;
+}
+
+@media (min-width: 640px) {
+  .tc-polaroid:nth-child(odd) {
+    transform: rotate(-1.1deg);
+  }
+  .tc-polaroid:nth-child(even) {
+    transform: rotate(0.9deg);
+  }
+  .tc-polaroid:hover {
+    transform: rotate(0deg) translateY(-3px);
+    box-shadow:
+      0 2px 4px rgb(27 36 40 / 0.1),
+      0 20px 36px -16px rgb(27 36 40 / 0.45);
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .tc-polaroid {
+    background: #f1ece2;
+  }
+}
+
+/* ---------------------------------------------------------------------------
  * Page transitions (React <ViewTransition>, see components/page-motion.tsx).
  * Only the page content moves; the header and bottom tab bar stay put.
  * ------------------------------------------------------------------------- */
