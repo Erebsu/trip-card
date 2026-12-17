@@ -211,7 +211,7 @@ function PostcardStylePicker({ defaultValue, errors }: { defaultValue: string; e
     <fieldset className="flex flex-col gap-2">
       <legend className="mb-1.5 text-sm font-medium">明信片风格</legend>
       <input type="hidden" name="postcardStyle" value={style} />
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+      <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
         {options.map((o) => {
           const active = style === o.id;
           return (

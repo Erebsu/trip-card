@@ -58,7 +58,7 @@ export const tripContentSchema = z
 export const visibilitySchema = z.enum(TRIP_VISIBILITIES, "请选择可见范围");
 
 /** Postcard colour themes (ids match POSTCARD_THEMES in components/postcard-art). */
-export const POSTCARD_STYLE_IDS = ["imperial", "emerald", "coastal", "nordic", "midnight"] as const;
+export const POSTCARD_STYLE_IDS = ["imperial", "emerald", "coastal", "nordic", "midnight", "ink"] as const;
 export type PostcardStyleId = (typeof POSTCARD_STYLE_IDS)[number];
 
 /** "" = automatic (picked from the destination). */

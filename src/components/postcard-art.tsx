@@ -4,7 +4,7 @@ import { useId, useState, type ReactNode } from "react";
 import { inferLandmarkKind, LANDMARK_META } from "@/lib/maps/landmarks";
 import { LandmarkIcon } from "./map/landmark-icon";
 
-export type PostcardThemeId = "imperial" | "emerald" | "coastal" | "nordic" | "midnight";
+export type PostcardThemeId = "imperial" | "emerald" | "coastal" | "nordic" | "midnight" | "ink";
 
 type PostcardTheme = {
   id: PostcardThemeId;
@@ -62,6 +62,16 @@ export const POSTCARD_THEMES: PostcardTheme[] = [
     backLayer: "rgba(255, 226, 154, 0.16)",
     frontLayer: "rgba(10, 14, 24, 0.42)",
   },
+  {
+    // Matches the black physical Trip Card; the red sun echoes its LED.
+    id: "ink",
+    label: "墨黑卡片",
+    gradient: "linear-gradient(160deg, #0c0d0f 0%, #17191d 55%, #2a221e 100%)",
+    accentDot: "#111214",
+    sunColor: "#ff6a55",
+    backLayer: "rgba(255, 255, 255, 0.05)",
+    frontLayer: "rgba(0, 0, 0, 0.55)",
+  },
 ];
 
 /** Infers a scenic postcard mood from destination & trip title. */
@@ -95,7 +105,7 @@ function ScenicBackdropSvg({ theme }: { theme: PostcardTheme }) {
       <circle cx="530" cy="64" r="20" fill={theme.sunColor} opacity="0.62" />
 
       {/* Subtle distant clouds / stars */}
-      {theme.id === "midnight" ? (
+      {theme.id === "midnight" || theme.id === "ink" ? (
         <g fill="#fff6d6" opacity="0.55">
           <circle cx="90" cy="46" r="1.8" />
           <circle cx="170" cy="34" r="1.4" />
@@ -151,6 +161,21 @@ function ScenicBackdropSvg({ theme }: { theme: PostcardTheme }) {
           <path d="M490 188 L502 126 L516 126 L528 188 Z" />
           <circle cx="509" cy="122" r="6" fill={theme.sunColor} opacity="0.85" />
           <path d="M40 214 Q120 204 200 214 T360 214 T520 214" stroke="rgba(255,255,255,0.26)" strokeWidth="2.5" fill="none" />
+        </g>
+      )}
+
+      {theme.id === "ink" && (
+        <g>
+          {/* Layered ink-wash ridges with a thin warm horizon line */}
+          <path d="M0 200 Q90 150 180 176 T360 160 T520 172 T640 158 L640 240 L0 240 Z" fill="rgba(255,255,255,0.06)" />
+          <path d="M0 214 Q120 190 250 206 T470 198 T640 204 L640 240 L0 240 Z" fill={theme.frontLayer} />
+          <path
+            d="M0 200 Q90 150 180 176 T360 160 T520 172 T640 158"
+            fill="none"
+            stroke="#ff6a55"
+            strokeOpacity="0.55"
+            strokeWidth="1.4"
+          />
         </g>
       )}
 
