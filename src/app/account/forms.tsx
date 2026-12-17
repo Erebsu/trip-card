@@ -1,8 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useRef, useState, useTransition, type FormEvent } from "react";
+import { AvatarCropper, type AvatarCropHandle } from "@/components/avatar-cropper";
 import { Field, FormMessage, SubmitButton, useEditFormAction } from "@/components/form";
-import { ImageFileInput } from "@/components/image-file-input";
 import { initialFormState } from "@/lib/form-state";
 import { deleteAccount, updateProfile, uploadAvatar } from "./actions";
 
@@ -50,18 +50,32 @@ export function ProfileForm({
 }
 
 export function AvatarForm() {
-  const [state, action] = useActionState(uploadAvatar, initialFormState);
+  const [state, action, pending] = useActionState(uploadAvatar, initialFormState);
+  const [, startTransition] = useTransition();
+  const cropper = useRef<AvatarCropHandle>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const blob = await cropper.current?.crop();
+    if (!blob) {
+      setLocalError("请先选择一张图片。");
+      return;
+    }
+    setLocalError(null);
+    const fd = new FormData();
+    fd.set("avatar", new File([blob], "avatar.jpg", { type: "image/jpeg" }));
+    startTransition(() => action(fd));
+  }
+
   return (
-    <form action={action} className="flex flex-col gap-3">
-      <FormMessage state={state} />
-      <ImageFileInput
-        name="avatar"
-        maxSide={512}
-        required
-        className="text-sm file:mr-3 file:rounded-md file:border file:border-line file:bg-paper-raised file:px-3 file:py-1.5"
-      />
+    <form onSubmit={onSubmit} className="flex flex-col gap-3">
+      <FormMessage state={localError ? { message: localError } : state} />
+      <AvatarCropper ref={cropper} />
       <div>
-        <SubmitButton variant="quiet">上传头像</SubmitButton>
+        <SubmitButton variant="quiet" pending={pending}>
+          上传头像
+        </SubmitButton>
       </div>
     </form>
   );
