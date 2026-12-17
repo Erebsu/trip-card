@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { toCoordSystem } from "@/lib/maps/coords";
+import { toCoordSystem, wgs84ToGcj02 } from "@/lib/maps/coords";
 import {
   AMAP_THEMES,
   inferLandmarkKind,
@@ -38,6 +38,35 @@ function buildPickPinElement(): HTMLDivElement {
   dot.style.boxShadow = "0 3px 10px rgba(0,0,0,0.35)";
 
   el.appendChild(ring);
+  el.appendChild(dot);
+  return el;
+}
+
+/** Blue "you are here" dot, styled like the AMap / Apple Maps location puck. */
+function buildMyLocationElement(): HTMLDivElement {
+  const el = document.createElement("div");
+  el.style.position = "relative";
+  el.style.width = "18px";
+  el.style.height = "18px";
+
+  const halo = document.createElement("span");
+  halo.className = "tc-pin-pulse";
+  halo.style.position = "absolute";
+  halo.style.inset = "-9px";
+  halo.style.borderRadius = "9999px";
+  halo.style.background = "rgba(37, 118, 235, 0.28)";
+
+  const dot = document.createElement("span");
+  dot.style.position = "relative";
+  dot.style.display = "block";
+  dot.style.width = "18px";
+  dot.style.height = "18px";
+  dot.style.borderRadius = "9999px";
+  dot.style.background = "#2576eb";
+  dot.style.border = "3px solid #ffffff";
+  dot.style.boxShadow = "0 2px 8px rgba(0,0,0,0.35)";
+
+  el.appendChild(halo);
   el.appendChild(dot);
   return el;
 }
@@ -183,6 +212,10 @@ export function AmapRenderer({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [themeId, setThemeId] = useState<AmapThemeId>("whitesmoke");
   const [playing, setPlaying] = useState(false);
+  // The visitor's own position: stays in this browser, never sent anywhere.
+  const myLocMarkerRef = useRef<AMapMarkerInstance | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [locateMsg, setLocateMsg] = useState<string | null>(null);
 
   useEffect(() => {
     onSelectRef.current = onSelectPlace;
@@ -229,6 +262,7 @@ export function AmapRenderer({
       markersRef.current = [];
       polylinesRef.current = [];
       pickMarkerRef.current = null;
+      myLocMarkerRef.current = null;
       mapRef.current?.destroy();
       mapRef.current = null;
     };
@@ -433,6 +467,46 @@ export function AmapRenderer({
   const selectedPlace = selectedIndex >= 0 ? places[selectedIndex] : null;
   const selectedNavLinks = selectedPlace ? buildNavigationLinks(selectedPlace) : [];
 
+  function handleLocateMe() {
+    setLocateMsg(null);
+    if (!("geolocation" in navigator) || !window.isSecureContext) {
+      setLocateMsg("这个浏览器不支持定位");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocating(false);
+        const map = mapRef.current;
+        const AMap = amapRef.current;
+        if (!map || !AMap) return;
+        setPlaying(false);
+        const g = wgs84ToGcj02({ lng: pos.coords.longitude, lat: pos.coords.latitude });
+        const at: [number, number] = [g.lng, g.lat];
+        if (myLocMarkerRef.current) map.remove(myLocMarkerRef.current);
+        const marker = new AMap.Marker({
+          position: at,
+          title: "我的位置",
+          content: buildMyLocationElement(),
+          anchor: "center",
+          zIndex: 150,
+        });
+        map.add(marker);
+        myLocMarkerRef.current = marker;
+        map.setZoomAndCenter(16, at, false);
+      },
+      (err) => {
+        setLocating(false);
+        setLocateMsg(
+          err.code === err.PERMISSION_DENIED
+            ? "没有位置权限：请在浏览器设置里允许本站使用位置"
+            : "暂时定位不到，稍后再试",
+        );
+      },
+      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 30_000 },
+    );
+  }
+
   function handleFitAll() {
     const map = mapRef.current;
     if (!map || markersRef.current.length === 0) return;
@@ -500,6 +574,39 @@ export function AmapRenderer({
       {/* Map canvas */}
       <div className={`relative w-full overflow-hidden rounded-3xl border border-line bg-paper-raised shadow-md ${heightClass}`}>
         <div ref={containerRef} className="size-full" />
+
+        {status === "ready" && (
+          <div className="absolute top-2.5 right-2.5 z-10 flex flex-col items-end gap-1.5">
+            <button
+              type="button"
+              onClick={handleLocateMe}
+              disabled={locating}
+              aria-label="定位到我的位置"
+              title="定位到我的位置"
+              className="grid size-10 place-items-center rounded-xl border border-line bg-paper-raised/95 text-ink shadow-md backdrop-blur-md transition hover:text-[#2576eb] disabled:opacity-60"
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden
+                className={locating ? "animate-spin" : undefined}
+              >
+                <circle cx="12" cy="12" r="7" />
+                <circle cx="12" cy="12" r="2.5" fill="currentColor" />
+                <path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" />
+              </svg>
+            </button>
+            {locateMsg && (
+              <p className="max-w-52 rounded-lg bg-ink/85 px-2.5 py-1.5 text-[11px] leading-snug text-paper-raised shadow-md">
+                {locateMsg}
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Compact bottom floating bar when a landmark is selected */}
         {status === "ready" && showFloatingCard && selectedPlace && !pickMode && (
